@@ -277,4 +277,4 @@ Discount redemption có tối đa một dòng cho mỗi order nhờ UNIQUE `orde
 
 - Đã có cart, quote/checkout COD, tạo order trong transaction, coupon, loyalty, email sau commit và customer order history.
 - Đã có admin dashboard/analytics, quản lý sản phẩm/customer/order và discount; luồng admin được mô tả ở `bonus/13-admin.md`.
-- Chưa có payment gateway; hình ERD mô tả schema chứ không biểu diễn trạng thái triển khai hay hệ thống bên ngoài.
+- Source có luồng tích hợp VNPay sandbox; hình ERD mô tả schema chứ không biểu diễn callback hay hệ thống bên ngoài.

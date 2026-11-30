@@ -58,7 +58,7 @@ Register these OAuth callback URLs with each provider:
 Real email delivery requires SMTP_HOST, SMTP_PORT, SMTP_USER,
 SMTP_PASSWORD, and SMTP_FROM in .env. For Gmail, use an app password. Keep
 credentials in .env; do not commit them. Without SMTP configuration, password
-reset links are logged in development mode and email delivery is unavailable.
+reset codes are logged in development mode and email delivery is unavailable.
 
 VNPay sandbox checkout uses VNPAY_TMN_CODE, VNPAY_HASH_SECRET, VNPAY_URL, and
 VNPAY_RETURN_URL. Configure sandbox credentials in .env. The default return
