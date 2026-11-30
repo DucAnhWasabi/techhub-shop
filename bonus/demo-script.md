@@ -30,7 +30,7 @@
 2. Đăng xuất rồi đăng nhập lại.
 3. Mở `/account`, sửa hồ sơ, thêm địa chỉ thứ hai, đặt default, sửa/xóa địa chỉ phụ.
 4. Đổi mật khẩu rồi đăng nhập lại bằng mật khẩu mới.
-5. Yêu cầu reset tại `/forgot-password`; dùng email link hoặc link trong log local. Không hiện token trong screenshot.
+5. Yêu cầu khôi phục tại `/forgot-password`; nhập mã xác minh 8 ký tự nhận qua email, rồi đặt mật khẩu mới.
 6. Nếu Google/Facebook credentials đã cấu hình: thử provider thật và quay callback thành công.
 
 ## 4:30–6:30 — Giỏ, coupon, guest checkout và loyalty

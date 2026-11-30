@@ -38,7 +38,7 @@ async function forgotPassword(req, res) {
 }
 
 async function resetPassword(req, res) {
-  await auth.resetPassword(req.body.token, req.body.newPassword);
+  await auth.resetPassword(req.body.email, req.body.code, req.body.newPassword);
   res.json({ message: 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập.' });
 }
 

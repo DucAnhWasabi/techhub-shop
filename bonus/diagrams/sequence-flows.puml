@@ -452,21 +452,21 @@ API -> Redis : Check forgot-password rate limit
 API -> Auth : requestPasswordReset(email)
 Auth -> DB : Find active user by normalized email
 alt User exists
-Auth -> Auth : Generate random token and SHA-256 hash
-Auth -> DB : Delete old unused tokens
-Auth -> DB : Insert token hash with 30-minute expiry
-Auth -> Mailer : Send reset URL through SMTP
-Mailer -> Customer : Reset email
+Auth -> Auth : Generate 8-character code and SHA-256 hash
+Auth -> DB : Delete old unused codes
+Auth -> DB : Insert code hash with 30-minute expiry
+Auth -> Mailer : Send verification code through SMTP
+Mailer -> Customer : Email with 8-character code
 else SMTP is not configured in development
-Auth -> Mailer : Write reset URL to backend log
+Auth -> Mailer : Write code to backend log
 end
 API --> Browser : Generic success message
-Customer -> Browser : Open reset URL and submit new password
-Browser -> API : POST /api/auth/reset-password + token
-API -> Auth : resetPassword(token, newPassword)
-Auth -> DB : Find unused, unexpired token with row lock
+Customer -> Browser : Enter email, code and new password
+Browser -> API : POST /api/auth/reset-password + email/code
+API -> Auth : resetPassword(email, code, newPassword)
+Auth -> DB : Find matching unused, unexpired code with row lock
 Auth -> DB : Update password hash
-Auth -> DB : Mark reset tokens as used
+Auth -> DB : Mark reset codes as used
 API --> Browser : Password reset success
 @enduml
 

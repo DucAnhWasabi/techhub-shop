@@ -36,32 +36,37 @@ async function requestPasswordReset(email) {
   if (!validEmail(normalized)) return;
   const { rows } = await db.query('SELECT id,email FROM users WHERE email=$1 AND is_banned=FALSE', [normalized]);
   if (!rows.length) return;
-  const rawToken = crypto.randomBytes(32).toString('base64url');
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const code = Array.from({ length: 8 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
+  const codeHash = crypto.createHash('sha256').update(code).digest('hex');
   await db.query('DELETE FROM password_reset_tokens WHERE user_id=$1 AND used_at IS NULL', [rows[0].id]);
   await db.query(
     `INSERT INTO password_reset_tokens(user_id,token_hash,expires_at)
-     VALUES($1,$2,NOW() + INTERVAL '30 minutes')`, [rows[0].id, tokenHash]
+     VALUES($1,$2,NOW() + INTERVAL '30 minutes')`, [rows[0].id, codeHash]
   );
-  await sendPasswordReset(rows[0].email, rawToken);
+  await sendPasswordReset(rows[0].email, code);
 }
 
-async function resetPassword(token, newPassword) {
-  if (typeof token !== 'string' || token.length < 30 || token.length > 100) {
-    throw Object.assign(new Error('Liên kết khôi phục không hợp lệ hoặc đã hết hạn.'), { status: 400 });
+async function resetPassword(email, code, newPassword) {
+  const normalizedEmail = normalizeEmail(email);
+  if (!validEmail(normalizedEmail) || typeof code !== 'string' || !/^[A-Z0-9]{8}$/i.test(code)) {
+    throw Object.assign(new Error('Email hoặc mã xác minh không hợp lệ hay đã hết hạn.'), { status: 400 });
   }
   if (typeof newPassword !== 'string' || newPassword.length < 10 || newPassword.length > 128) {
     throw Object.assign(new Error('Mật khẩu mới cần từ 10 đến 128 ký tự.'), { status: 400 });
   }
-  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const codeHash = crypto.createHash('sha256').update(code.toUpperCase()).digest('hex');
   const client = await db.connect();
   try {
     await client.query('BEGIN');
     const found = await client.query(
-      `SELECT id,user_id FROM password_reset_tokens
-       WHERE token_hash=$1 AND used_at IS NULL AND expires_at>NOW() FOR UPDATE`, [tokenHash]
+      `SELECT t.id,t.user_id FROM password_reset_tokens t
+       JOIN users u ON u.id=t.user_id
+       WHERE u.email=$1 AND t.token_hash=$2 AND t.used_at IS NULL AND t.expires_at>NOW()
+         AND u.is_banned=FALSE
+       FOR UPDATE OF t`, [normalizedEmail, codeHash]
     );
-    if (!found.rowCount) throw Object.assign(new Error('Liên kết khôi phục không hợp lệ hoặc đã hết hạn.'), { status: 400 });
+    if (!found.rowCount) throw Object.assign(new Error('Email hoặc mã xác minh không hợp lệ hay đã hết hạn.'), { status: 400 });
     const hash = await bcrypt.hash(newPassword, 12);
     await client.query('UPDATE users SET password_hash=$2,updated_at=NOW() WHERE id=$1', [found.rows[0].user_id, hash]);
     await client.query('UPDATE password_reset_tokens SET used_at=NOW() WHERE user_id=$1 AND used_at IS NULL', [found.rows[0].user_id]);

@@ -1,5 +1,7 @@
 const page = document.body.dataset.page;
 const notice = document.querySelector('#notice');
+let forgotStage = 'request';
+let forgotEmail = '';
 
 async function api(path, method = 'GET', data) {
   const headers = { Accept: 'application/json' };
@@ -36,13 +38,28 @@ form?.addEventListener('submit', async (event) => {
       const result = await api('/api/auth/login', 'POST', { email: value('email'), password: value('password') });
       window.location.assign(result.data.role === 'admin' ? '/admin' : '/');
     } else if (page === 'forgot') {
-      const result = await api('/api/auth/forgot-password', 'POST', { email: value('email') });
-      show(result.message);
+      if (forgotStage === 'request') {
+        forgotEmail = value('email');
+        const result = await api('/api/auth/forgot-password', 'POST', { email: forgotEmail });
+        show(result.message);
+        form.innerHTML = `
+          <label class="form-label" for="code">Mã xác minh 8 ký tự</label>
+          <input class="form-control mb-3 text-uppercase" id="code" name="code" type="text" required minlength="8" maxlength="8" pattern="[A-Za-z0-9]{8}" autocomplete="one-time-code" autocapitalize="characters">
+          <label class="form-label" for="password">Mật khẩu mới</label>
+          <input class="form-control mb-4" id="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+          <button class="btn btn-info w-100 fw-semibold">Xác minh và đặt mật khẩu</button>`;
+        forgotStage = 'verify';
+      } else {
+        await api('/api/auth/reset-password', 'POST', { email: forgotEmail, code: value('code').toUpperCase(), newPassword: value('password') });
+        show('Đặt lại mật khẩu thành công. Bạn có thể đăng nhập.');
+        form.remove();
+      }
     } else if (page === 'reset') {
       const result = await api('/api/auth/reset-password', 'POST', {
-        token: new URLSearchParams(window.location.search).get('token'), newPassword: value('password')
+        email: value('email'), code: value('code').toUpperCase(), newPassword: value('password')
       });
       show(result.message);
+      form.remove();
     }
   } catch (error) { show(error.message, true); }
 });

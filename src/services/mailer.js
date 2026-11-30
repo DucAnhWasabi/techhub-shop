@@ -14,21 +14,19 @@ function createTransport() {
   });
 }
 
-async function sendPasswordReset(email, token) {
-  const baseUrl = (process.env.BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
-  const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(token)}`;
+async function sendPasswordReset(email, code) {
   const transport = createTransport();
   if (!transport) {
-    // Chỉ hỗ trợ kiểm tra local; production không ghi token vào log.
-    if (process.env.NODE_ENV !== 'production') console.info(`Link khôi phục mật khẩu cho ${email}: ${resetUrl}`);
+    // Chỉ hỗ trợ kiểm tra local; production không ghi mã xác minh ra log.
+    if (process.env.NODE_ENV !== 'production') console.info(`Mã khôi phục mật khẩu cho ${email}: ${code}`);
     return;
   }
   await transport.sendMail({
     from: process.env.SMTP_FROM || process.env.SMTP_USER,
     to: email,
-    subject: 'Khôi phục mật khẩu TechHub',
-    text: `Mở liên kết sau để đặt mật khẩu mới (có hiệu lực 30 phút): ${resetUrl}`,
-    html: `<p>Yêu cầu đặt lại mật khẩu TechHub đã được gửi.</p><p><a href="${resetUrl}">Đặt mật khẩu mới</a></p><p>Liên kết có hiệu lực trong 30 phút.</p>`
+    subject: 'Mã xác minh khôi phục mật khẩu TechHub',
+    text: `Mã xác minh đặt lại mật khẩu TechHub của bạn là ${code}. Mã chỉ dùng một lần và có hiệu lực trong 30 phút.`,
+    html: `<p>Mã xác minh đặt lại mật khẩu TechHub của bạn là:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Mã chỉ dùng một lần và có hiệu lực trong 30 phút.</p>`
   });
 }
 
