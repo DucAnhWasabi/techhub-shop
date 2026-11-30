@@ -5,7 +5,7 @@ const path = require('path');
 const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
-app.use('/assets', express.static(path.join(__dirname, 'public')));
+app.use('/assets', express.static(path.join(__dirname, '../public/assets')));
 app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'techhub-frontend' }));
 app.get('/', (_req, res) => res.render('home'));
 app.get('/products', (_req, res) => res.render('catalog', { pageTitle: 'Tất cả sản phẩm', categorySlug: '' }));

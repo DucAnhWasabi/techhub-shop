@@ -19,7 +19,18 @@ const os = require('os');
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(helmet());
+app.use(helmet({ contentSecurityPolicy: { directives: {
+  defaultSrc: ["'self'"],
+  baseUri: ["'self'"],
+  fontSrc: ["'self'", 'https://cdn.jsdelivr.net', 'data:'],
+  formAction: ["'self'", 'https:'],
+  frameAncestors: ["'self'"],
+  imgSrc: ["'self'", 'data:', 'https:'],
+  objectSrc: ["'none'"],
+  scriptSrc: ["'self'", 'https://cdn.jsdelivr.net'],
+  styleSrc: ["'self'", 'https://cdn.jsdelivr.net'],
+  connectSrc: ["'self'", 'https:', 'wss:']
+} } }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(cookieParser());

@@ -4,6 +4,9 @@
   "private": true,
   "description": "Do an Node.js e-commerce may tinh va linh kien",
   "main": "src/server.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start:api": "node src/server.js",
     "start:web": "node frontend/server.js",
