@@ -60,6 +60,18 @@ form?.addEventListener('submit', async (event) => {
       });
       show(result.message);
       form.remove();
+    } else if (page === 'setup-password') {
+      const result = await api('/api/auth/request-password-setup', 'POST', { email: value('email') });
+      show(result.message);
+      form.remove();
+    } else if (page === 'set-password') {
+      const result = await api('/api/auth/set-password', 'POST', {
+        token: new URLSearchParams(window.location.search).get('token'),
+        password: value('password'), confirmPassword: value('confirmPassword')
+      });
+      show(result.message);
+      form.remove();
+      window.setTimeout(() => window.location.assign('/'), 900);
     }
   } catch (error) { show(error.message, true); }
 });

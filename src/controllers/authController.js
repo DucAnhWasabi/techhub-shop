@@ -42,6 +42,17 @@ async function resetPassword(req, res) {
   res.json({ message: 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập.' });
 }
 
+async function requestPasswordSetup(req, res) {
+  await auth.requestPasswordSetup(req.body.email);
+  res.json({ message: 'Nếu email thuộc tài khoản chưa có mật khẩu, liên kết tạo mật khẩu sẽ được gửi đến email đó.' });
+}
+
+async function setPassword(req, res) {
+  const user = await auth.setPasswordWithToken(req.body.token, req.body.password, req.body.confirmPassword);
+  await loginSession(req, user);
+  res.json({ message: 'Đã tạo mật khẩu và đăng nhập thành công. Đang chuyển vào cửa hàng.' });
+}
+
 async function oauthStart(provider, req, res, next) {
   if (!passport._strategy(provider)) {
     return res.status(503).json({ error: `OAuth ${provider} chưa được cấu hình. Hãy thêm thông tin ứng dụng vào .env.` });
@@ -57,6 +68,10 @@ function oauthCallback(provider) {
       if (error) return next(error);
       if (!user) return res.redirect('/login?error=oauth-failed');
       try {
+        if (user.needs_password_setup) {
+          await auth.requestPasswordSetup(user.email);
+          return res.redirect('/check-email');
+        }
         await loginSession(req, user);
         res.redirect(user.role === 'admin' ? '/admin' : '/');
       } catch (loginError) { next(loginError); }
@@ -64,4 +79,4 @@ function oauthCallback(provider) {
   };
 }
 
-module.exports = { forgotPassword, login, logout, oauthCallback, oauthStart, register, resetPassword };
+module.exports = { forgotPassword, login, logout, oauthCallback, oauthStart, register, requestPasswordSetup, resetPassword, setPassword };

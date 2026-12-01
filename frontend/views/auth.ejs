@@ -27,9 +27,25 @@
       <div id="oauth-buttons" class="d-flex gap-2"><a class="btn btn-outline-light flex-fill" href="/api/auth/google">Google</a><a class="btn btn-outline-light flex-fill" href="/api/auth/facebook">Facebook</a></div>
       <div id="oauth-note" class="small text-secondary mt-2 d-none">Quản trị viên chưa cấu hình OAuth trong tệp .env.</div>
       <div class="d-flex justify-content-between small mt-3"><a href="/forgot-password">Quên mật khẩu?</a><a href="/register">Tạo tài khoản</a></div>
+      <p class="small mt-2 mb-0"><a href="/setup-password">Đăng nhập Google/Facebook lần đầu? Tạo mật khẩu bằng email</a></p>
     <% } else if (mode === 'forgot') { %>
       <p class="text-secondary">Nhập email để nhận mã xác minh đặt lại mật khẩu nếu tài khoản tồn tại.</p>
       <form id="forgot-form" novalidate><label class="form-label" for="email">Email</label><input class="form-control mb-4" id="email" name="email" type="email" required autocomplete="email"><button class="btn btn-info w-100 fw-semibold">Gửi mã xác minh</button></form>
+      <p class="small mt-3"><a href="/login">Quay lại đăng nhập</a></p>
+    <% } else if (mode === 'set-password') { %>
+      <p class="text-secondary">Tạo mật khẩu để đăng nhập bằng email khi không dùng Google/Facebook.</p>
+      <form id="set-password-form" novalidate>
+        <label class="form-label" for="password">Mật khẩu mới</label><input class="form-control mb-3" id="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+        <label class="form-label" for="confirmPassword">Nhập lại mật khẩu</label><input class="form-control mb-4" id="confirmPassword" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+        <button class="btn btn-info w-100 fw-semibold">Lưu mật khẩu</button>
+      </form>
+      <p class="small mt-3"><a href="/login">Quay lại đăng nhập</a></p>
+    <% } else if (mode === 'check-email') { %>
+      <div class="alert alert-info">Đăng nhập mạng xã hội đã xác thực email của bạn. Để hoàn tất kích hoạt tài khoản, hãy mở email TechHub vừa gửi và tạo mật khẩu. Link chỉ dùng một lần và hết hạn sau 30 phút.</div>
+      <p class="text-secondary">Sau khi tạo mật khẩu, bạn sẽ được đăng nhập và chuyển vào cửa hàng. Nếu chưa nhận được email, kiểm tra thư mục spam hoặc <a href="/setup-password">yêu cầu gửi lại link</a>.</p>
+    <% } else if (mode === 'setup-password') { %>
+      <p class="text-secondary">Nhập email đã dùng với Google/Facebook. Nếu tài khoản chưa có mật khẩu, chúng tôi sẽ gửi liên kết xác minh đến email đó.</p>
+      <form id="setup-password-form" novalidate><label class="form-label" for="email">Email</label><input class="form-control mb-4" id="email" type="email" required autocomplete="email"><button class="btn btn-info w-100 fw-semibold">Gửi liên kết</button></form>
       <p class="small mt-3"><a href="/login">Quay lại đăng nhập</a></p>
     <% } else { %>
       <p class="text-secondary">Nhập email và mã 8 ký tự trong thư. Mã chỉ dùng một lần, có hiệu lực trong 30 phút.</p>

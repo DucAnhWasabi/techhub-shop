@@ -6,21 +6,24 @@ Mục này tóm tắt các luồng chính trong ứng dụng và các bonus có 
 
 | Hình | Luồng | Thành phần source |
 |---|---|---|
-| [01](diagrams/01-registration.svg) | Đăng ký customer | `source/src/services/auth.js`, `source/src/services/users.js` |
-| [02](diagrams/02-login.svg) | Đăng nhập và session | `source/src/config/passport.js`, `source/src/services/auth.js` |
-| [03](diagrams/03-logout.svg) | Đăng xuất và hủy session | `source/src/controllers/authController.js` |
-| [04](diagrams/04-oauth.svg) | Google/Facebook OAuth | `source/src/config/passport.js` |
-| [05](diagrams/05-catalog.svg) | Catalog, tìm kiếm, lọc, sort, phân trang | `source/src/services/catalogService.js`, `source/src/services/searchService.js` |
-| [06](diagrams/06-product-detail.svg) | Chi tiết, ảnh và biến thể | `source/src/services/catalogService.js` |
-| [07](diagrams/07-review-rating-realtime.svg) | Review, rating và Socket.IO | `source/src/controllers/reviewController.js`, `source/src/app.js` |
-| [08](diagrams/08-profile-address.svg) | Hồ sơ và địa chỉ | `source/src/services/users.js` |
-| [09](diagrams/09-change-password.svg) | Đổi mật khẩu | `source/src/services/auth.js` |
-| [10](diagrams/10-password-recovery.svg) | Khôi phục mật khẩu | `source/src/services/auth.js`, `source/src/services/mailer.js` |
-| [11](diagrams/11-cart.svg) | Giỏ guest/customer và gộp giỏ sau đăng nhập | `source/src/services/cartService.js` |
-| [12](diagrams/12-checkout-order.svg) | Quote, checkout COD, coupon/loyalty và order | `source/src/services/checkoutService.js`, `source/src/services/orderService.js` |
-| [13a](diagrams/13-admin-dashboard.svg), [13b](diagrams/13-admin-products.svg), [13c](diagrams/13-admin-customers.svg), [13d](diagrams/13-admin-orders.svg), [13e](diagrams/13-admin-discounts.svg) | Dashboard và các luồng quản trị tách riêng | `source/src/services/adminService.js`, `source/frontend/public/js/admin.js` |
+| [01](diagrams/01-registration.svg) | Đăng ký customer | `src/services/auth.js`, `src/services/users.js` |
+| [02](diagrams/02-login.svg) | Đăng nhập và session | `src/config/passport.js`, `src/services/auth.js` |
+| [03](diagrams/03-logout.svg) | Đăng xuất và hủy session | `src/controllers/authController.js` |
+| [04](diagrams/04-oauth.svg) | Google/Facebook OAuth và bước tạo mật khẩu bắt buộc lần đầu | `src/config/passport.js`, `src/controllers/authController.js`, `src/services/auth.js` |
+| [05](diagrams/05-catalog.svg) | Catalog, tìm kiếm, lọc, sort, phân trang | `src/services/catalogService.js`, `src/services/searchService.js` |
+| [06](diagrams/06-product-detail.svg) | Chi tiết, ảnh và biến thể | `src/services/catalogService.js` |
+| [07](diagrams/07-review-rating-realtime.svg) | Review, rating và Socket.IO | `src/controllers/reviewController.js`, `src/socket.js` |
+| [08](diagrams/08-profile-address.svg) | Hồ sơ và địa chỉ | `src/services/users.js` |
+| [09](diagrams/09-change-password.svg) | Đổi mật khẩu | `src/services/auth.js` |
+| [10](diagrams/10-password-recovery.svg) | Khôi phục mật khẩu và kích hoạt password cho OAuth | `src/services/auth.js`, `src/services/mailer.js` |
+| [11](diagrams/11-cart.svg) | Giỏ guest/customer và gộp giỏ sau đăng nhập | `src/services/cartService.js` |
+| [12](diagrams/12-checkout-order.svg) | Quote, COD/VNPay sandbox, coupon/loyalty và trang kết quả đơn | `src/services/checkoutService.js`, `src/services/vnpay.js`, `src/controllers/checkoutController.js` |
+| [13a](diagrams/13-admin-dashboard.svg), [13b](diagrams/13-admin-products.svg), [13c](diagrams/13-admin-customers.svg), [13d](diagrams/13-admin-orders.svg), [13e](diagrams/13-admin-discounts.svg) | Dashboard và các luồng quản trị tách riêng | `src/services/adminService.js`, `public/assets/js/admin.js` |
+| [14](diagrams/14-scaling.svg) | Nginx, hai API replica, PostgreSQL, Redis và Elasticsearch | `docker-compose.yml`, `nginx/default.conf`, `src/apiApp.js` |
+| [15](diagrams/15-elasticsearch.svg) | Elasticsearch search và PostgreSQL fallback | `src/services/searchService.js`, `src/services/catalogService.js` |
+| [16](diagrams/16-github-actions.svg) | CI checks và publish Docker image lên GHCR; không deploy website | `.github/workflows/` |
 
-Mũi tên liền biểu diễn request/lệnh gọi/event; nét đứt là phản hồi. Mỗi nhãn nằm tách khỏi đường mũi tên và nền participant được tô theo stereotype UML. Quan hệ bảng và cardinality nằm riêng trong [ERD](../source/db/ERD.md).
+Mũi tên liền biểu diễn request/lệnh gọi/event; nét đứt là phản hồi. Hình được dựng từ source PlantUML tại `diagrams/sequence-flows.puml`. Quan hệ bảng và cardinality nằm riêng trong [ERD](../db/ERD.md).
 
 ## Bonus có trong source
 
@@ -44,7 +47,7 @@ File workflow đã có trong repository, nhưng chưa có lần chạy GitHub Ac
 
 Các mô tả và cấu hình trên cho thấy cách triển khai trong source; chúng không thay thế bằng chứng chạy thực tế. Hiện thư mục chưa có ảnh/log runtime cho ba bonus. Chỉ bổ sung bằng chứng sau khi tự chạy và quan sát kết quả thật.
 
-Hai backend là cùng ứng dụng Express chạy thành hai replica; source hiện không phải kiến trúc microservices. Checkout hiện là COD, chưa có payment gateway. Admin chưa có CRUD danh mục và dashboard chưa thống kê loại/số lượng sản phẩm đã bán theo kỳ; xem các khoảng trống này khi tự chấm rubric.
+Hai backend là cùng ứng dụng Express chạy thành hai replica; source hiện không phải kiến trúc microservices. Checkout có COD và VNPay sandbox; VNPay không phải xử lý thanh toán production. Admin chưa có CRUD danh mục và dashboard chưa thống kê loại/số lượng sản phẩm đã bán theo kỳ; xem các khoảng trống này khi tự chấm rubric.
 
 ## Hồ sơ demo và nộp bài
 

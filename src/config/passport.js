@@ -22,7 +22,8 @@ async function findOrCreateOAuthUser(provider, profile) {
   try {
     await client.query('BEGIN');
     const linked = await client.query(
-      `SELECT u.id,u.email,u.full_name,u.role,u.is_banned,u.loyalty_balance
+      `SELECT u.id,u.email,u.full_name,u.role,u.is_banned,u.loyalty_balance,
+              (u.password_hash IS NULL) AS needs_password_setup
        FROM oauth_accounts oa JOIN users u ON u.id=oa.user_id
        WHERE oa.provider=$1 AND oa.provider_user_id=$2 FOR UPDATE`, [provider, providerId]
     );
@@ -35,7 +36,8 @@ async function findOrCreateOAuthUser(provider, profile) {
     const account = await client.query(
       `INSERT INTO users(email,full_name,role) VALUES($1,$2,'customer')
        ON CONFLICT(email) DO UPDATE SET email=EXCLUDED.email
-       RETURNING id,email,full_name,role,is_banned,loyalty_balance`, [email, displayName]
+      RETURNING id,email,full_name,role,is_banned,loyalty_balance,
+                (password_hash IS NULL) AS needs_password_setup`, [email, displayName]
     );
     const user = account.rows[0];
     if (user.is_banned) throw new Error('Tài khoản đã bị khóa.');
@@ -45,7 +47,8 @@ async function findOrCreateOAuthUser(provider, profile) {
        ON CONFLICT(provider,provider_user_id) DO NOTHING`, [user.id, provider, providerId]
     );
     const confirm = await client.query(
-      `SELECT u.id,u.email,u.full_name,u.role,u.is_banned,u.loyalty_balance
+      `SELECT u.id,u.email,u.full_name,u.role,u.is_banned,u.loyalty_balance,
+              (u.password_hash IS NULL) AS needs_password_setup
        FROM oauth_accounts oa JOIN users u ON u.id=oa.user_id
        WHERE oa.provider=$1 AND oa.provider_user_id=$2`, [provider, providerId]
     );

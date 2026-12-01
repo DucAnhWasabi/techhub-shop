@@ -1,22 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570">
-<defs><marker id="s" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8z" fill="#111827"/></marker><marker id="d" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M1 1L9 4L1 7" fill="none" stroke="#111827" stroke-width="1.5"/></marker></defs>
-<rect width="100%" height="100%" fill="white"/>
-<text x="600" y="24" text-anchor="middle" font-family="Arial" font-size="18" font-weight="bold">Sequence 05 — catalog, filters, paging and search</text>
-<rect x="12" y="38" width="136" height="62" rx="8" fill="#DBEAFE" stroke="#1f2937" stroke-width="2"/><text x="80" y="61" text-anchor="middle" font-family="Arial" font-size="11" font-weight="bold">&lt;&lt;actor&gt;&gt;</text><text x="80" y="81" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold">Visitor</text><line x1="80" y1="100" x2="80" y2="550" stroke="#94a3b8" stroke-dasharray="5 5"/>
-<rect x="197" y="38" width="136" height="62" rx="8" fill="#BFDBFE" stroke="#1f2937" stroke-width="2"/><text x="265" y="61" text-anchor="middle" font-family="Arial" font-size="11" font-weight="bold">&lt;&lt;boundary&gt;&gt;</text><text x="265" y="81" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold">Browser</text><line x1="265" y1="100" x2="265" y2="550" stroke="#94a3b8" stroke-dasharray="5 5"/>
-<rect x="382" y="38" width="136" height="62" rx="8" fill="#DCFCE7" stroke="#1f2937" stroke-width="2"/><text x="450" y="61" text-anchor="middle" font-family="Arial" font-size="11" font-weight="bold">&lt;&lt;control&gt;&gt;</text><text x="450" y="81" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold">Express API</text><line x1="450" y1="100" x2="450" y2="550" stroke="#94a3b8" stroke-dasharray="5 5"/>
-<rect x="567" y="38" width="136" height="62" rx="8" fill="#DCFCE7" stroke="#1f2937" stroke-width="2"/><text x="635" y="61" text-anchor="middle" font-family="Arial" font-size="11" font-weight="bold">&lt;&lt;control&gt;&gt;</text><text x="635" y="81" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold">Catalog Service</text><line x1="635" y1="100" x2="635" y2="550" stroke="#94a3b8" stroke-dasharray="5 5"/>
-<rect x="752" y="38" width="136" height="62" rx="8" fill="#EDE9FE" stroke="#1f2937" stroke-width="2"/><text x="820" y="61" text-anchor="middle" font-family="Arial" font-size="11" font-weight="bold">&lt;&lt;database&gt;&gt;</text><text x="820" y="81" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold">Elasticsearch</text><line x1="820" y1="100" x2="820" y2="550" stroke="#94a3b8" stroke-dasharray="5 5"/>
-<rect x="937" y="38" width="136" height="62" rx="8" fill="#EDE9FE" stroke="#1f2937" stroke-width="2"/><text x="1005" y="61" text-anchor="middle" font-family="Arial" font-size="11" font-weight="bold">&lt;&lt;database&gt;&gt;</text><text x="1005" y="81" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold">PostgreSQL</text><line x1="1005" y1="100" x2="1005" y2="550" stroke="#94a3b8" stroke-dasharray="5 5"/>
-<line x1="80" y1="167" x2="265" y2="167" stroke="#111827" stroke-width="1.6" marker-end="url(#s)"/><rect x="85" y="152" width="175" height="16" fill="white" opacity=".95"/><text x="172.5" y="164" text-anchor="middle" font-family="Arial" font-size="11">Open /products or search</text>
-<line x1="265" y1="204" x2="450" y2="204" stroke="#111827" stroke-width="1.6" marker-end="url(#s)"/><rect x="270" y="189" width="175" height="16" fill="white" opacity=".95"/><text x="357.5" y="201" text-anchor="middle" font-family="Arial" font-size="11">GET /api/categories, /brands, /products</text>
-<line x1="450" y1="241" x2="635" y2="241" stroke="#111827" stroke-width="1.6" marker-end="url(#s)"/><rect x="455" y="226" width="175" height="16" fill="white" opacity=".95"/><text x="542.5" y="238" text-anchor="middle" font-family="Arial" font-size="11">Route request to catalog service</text>
-<line x1="635" y1="278" x2="1005" y2="278" stroke="#111827" stroke-width="1.6" marker-end="url(#s)"/><rect x="640" y="263" width="360" height="16" fill="white" opacity=".95"/><text x="820" y="275" text-anchor="middle" font-family="Arial" font-size="11">Load categories, brands, product rows</text>
-<line x1="1005" y1="315" x2="635" y2="315" stroke="#111827" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/><rect x="640" y="300" width="360" height="16" fill="white" opacity=".95"/><text x="820" y="312" text-anchor="middle" font-family="Arial" font-size="11">Metadata / matching page rows</text>
-<line x1="635" y1="352" x2="820" y2="352" stroke="#111827" stroke-width="1.6" marker-end="url(#s)"/><rect x="640" y="337" width="175" height="16" fill="white" opacity=".95"/><text x="727.5" y="349" text-anchor="middle" font-family="Arial" font-size="11">Full-text query when q exists</text>
-<line x1="820" y1="389" x2="635" y2="389" stroke="#111827" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/><rect x="640" y="374" width="175" height="16" fill="white" opacity=".95"/><text x="727.5" y="386" text-anchor="middle" font-family="Arial" font-size="11">Matching product IDs; null on error</text>
-<path d="M635 426 C725 426,725 448,635 448" fill="none" stroke="#111827" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/><text x="703" y="441" font-family="Arial" font-size="11">PostgreSQL fallback when ES unavailable</text>
-<line x1="635" y1="475" x2="450" y2="475" stroke="#111827" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/><rect x="455" y="460" width="175" height="16" fill="white" opacity=".95"/><text x="542.5" y="472" text-anchor="middle" font-family="Arial" font-size="11">Page data and totalPages</text>
-<line x1="450" y1="512" x2="265" y2="512" stroke="#111827" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/><rect x="270" y="497" width="175" height="16" fill="white" opacity=".95"/><text x="357.5" y="509" text-anchor="middle" font-family="Arial" font-size="11">Return catalog response</text>
-<line x1="265" y1="549" x2="80" y2="549" stroke="#111827" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/><rect x="85" y="534" width="175" height="16" fill="white" opacity=".95"/><text x="172.5" y="546" text-anchor="middle" font-family="Arial" font-size="11">Render filters, list, page numbers</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1224" height="1868" viewBox="0 0 1224 1868">
+<defs><marker id="solid" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8z" fill="#334155"/></marker><marker id="reply" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M1 1L9 4L1 7" fill="none" stroke="#334155" stroke-width="1.5"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/><text x="612" y="32" text-anchor="middle" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#0f172a">Sequence 05 — catalog</text>
+<line x1="152" y1="112" x2="152" y2="1844" stroke="#94a3b8" stroke-dasharray="5 6"/>
+<rect x="74" y="58" width="156" height="54" rx="9" fill="#dbeafe" stroke="#334155" stroke-width="1.5"/>
+<text x="152" y="80" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#475569">ACTOR</text>
+<text x="152" y="100" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#0f172a">Visitor</text>
+<line x1="336" y1="112" x2="336" y2="1844" stroke="#94a3b8" stroke-dasharray="5 6"/>
+<rect x="258" y="58" width="156" height="54" rx="9" fill="#bfdbfe" stroke="#334155" stroke-width="1.5"/>
+<text x="336" y="80" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#475569">BOUNDARY</text>
+<text x="336" y="100" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#0f172a">Browser</text>
+<line x1="520" y1="112" x2="520" y2="1844" stroke="#94a3b8" stroke-dasharray="5 6"/>
+<rect x="442" y="58" width="156" height="54" rx="9" fill="#dcfce7" stroke="#334155" stroke-width="1.5"/>
+<text x="520" y="80" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#475569">CONTROL</text>
+<text x="520" y="100" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#0f172a">Express API</text>
+<line x1="704" y1="112" x2="704" y2="1844" stroke="#94a3b8" stroke-dasharray="5 6"/>
+<rect x="626" y="58" width="156" height="54" rx="9" fill="#dcfce7" stroke="#334155" stroke-width="1.5"/>
+<text x="704" y="80" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#475569">CONTROL</text>
+<text x="704" y="100" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#0f172a">Catalog Service</text>
+<line x1="888" y1="112" x2="888" y2="1844" stroke="#94a3b8" stroke-dasharray="5 6"/>
+<rect x="810" y="58" width="156" height="54" rx="9" fill="#ede9fe" stroke="#334155" stroke-width="1.5"/>
+<text x="888" y="80" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#475569">DATABASE</text>
+<text x="888" y="100" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#0f172a">Elasticsearch</text>
+<line x1="1072" y1="112" x2="1072" y2="1844" stroke="#94a3b8" stroke-dasharray="5 6"/>
+<rect x="994" y="58" width="156" height="54" rx="9" fill="#ede9fe" stroke="#334155" stroke-width="1.5"/>
+<text x="1072" y="80" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#475569">DATABASE</text>
+<text x="1072" y="100" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#0f172a">PostgreSQL</text>
+<line x1="152" y1="166" x2="336" y2="166" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="154" y="174" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="244" y="187" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="244" dy="0">Open /products or /search?q=...</tspan></text>
+<line x1="336" y1="226" x2="520" y2="226" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="338" y="234" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="428" y="247" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="428" dy="0">GET /api/categories</tspan></text>
+<line x1="520" y1="286" x2="704" y2="286" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="522" y="294" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="612" y="307" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="612" dy="0">getCategories()</tspan></text>
+<line x1="704" y1="346" x2="1072" y2="346" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="716" y="354" width="344" height="40" rx="4" fill="#fff" opacity=".97"/>
+<text x="888" y="367" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="888" dy="0">Load active categories and product</tspan><tspan x="888" dy="16">counts</tspan></text>
+<line x1="1072" y1="422" x2="704" y2="422" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="716" y="430" width="344" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="888" y="443" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="888" dy="0">Categories</tspan></text>
+<line x1="704" y1="482" x2="520" y2="482" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="522" y="490" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="612" y="503" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="612" dy="0">Category options</tspan></text>
+<line x1="520" y1="542" x2="336" y2="542" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="338" y="550" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="428" y="563" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="428" dy="0">Category options</tspan></text>
+<line x1="336" y1="602" x2="520" y2="602" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="338" y="610" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="428" y="623" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="428" dy="0">GET /api/brands</tspan></text>
+<line x1="520" y1="662" x2="704" y2="662" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="522" y="670" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="612" y="683" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="612" dy="0">getBrands()</tspan></text>
+<line x1="704" y1="722" x2="1072" y2="722" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="716" y="730" width="344" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="888" y="743" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="888" dy="0">Load active brands and product counts</tspan></text>
+<line x1="1072" y1="782" x2="704" y2="782" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="716" y="790" width="344" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="888" y="803" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="888" dy="0">Brands</tspan></text>
+<line x1="704" y1="842" x2="520" y2="842" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="522" y="850" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="612" y="863" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="612" dy="0">Brand options</tspan></text>
+<line x1="520" y1="902" x2="336" y2="902" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="338" y="910" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="428" y="923" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="428" dy="0">Brand options</tspan></text>
+<line x1="336" y1="962" x2="520" y2="962" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="338" y="970" width="180" height="40" rx="4" fill="#fff" opacity=".97"/>
+<text x="428" y="983" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="428" dy="0">GET</tspan><tspan x="428" dy="16">/api/products?page&amp;limit&amp;q&amp;category&amp;brand&amp;minPrice&amp;maxPrice&amp;sort</tspan></text>
+<line x1="520" y1="1038" x2="704" y2="1038" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="522" y="1046" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="612" y="1059" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="612" dy="0">listProducts(query)</tspan></text>
+<path d="M704 1098 C779 1098,779 1126,704 1126" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#solid)"/>
+<rect x="614" y="1106" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="704" y="1119" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="704" dy="0">Validate filters, sort and pagination</tspan></text>
+<rect x="36" y="1144" width="1152" height="34" rx="6" fill="#fef3c7" stroke="#cbd5e1"/>
+<text x="50" y="1166" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#334155">OPT · q is present</text>
+<line x1="704" y1="1212" x2="888" y2="1212" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="706" y="1220" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="796" y="1233" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="796" dy="0">Fuzzy full-text search</tspan></text>
+<line x1="888" y1="1272" x2="704" y2="1272" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="706" y="1280" width="180" height="40" rx="4" fill="#fff" opacity=".97"/>
+<text x="796" y="1293" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="796" dy="0">Matching product IDs (or fallback on</tspan><tspan x="796" dy="16">error)</tspan></text>
+<rect x="36" y="1334" width="1152" height="34" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="50" y="1356" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#334155">END BRANCH</text>
+<line x1="704" y1="1402" x2="1072" y2="1402" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="716" y="1410" width="344" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="888" y="1423" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="888" dy="0">Count matching products</tspan></text>
+<line x1="1072" y1="1462" x2="704" y2="1462" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="716" y="1470" width="344" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="888" y="1483" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="888" dy="0">Total count</tspan></text>
+<line x1="704" y1="1522" x2="1072" y2="1522" stroke="#334155" stroke-width="1.6"  marker-end="url(#solid)"/>
+<rect x="716" y="1530" width="344" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="888" y="1543" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="888" dy="0">Load page with filters and sorting</tspan></text>
+<line x1="1072" y1="1582" x2="704" y2="1582" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="716" y="1590" width="344" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="888" y="1603" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="888" dy="0">Product rows</tspan></text>
+<line x1="704" y1="1642" x2="520" y2="1642" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="522" y="1650" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="612" y="1663" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="612" dy="0">data, page, limit, totalPages</tspan></text>
+<line x1="520" y1="1702" x2="336" y2="1702" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="338" y="1710" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="428" y="1723" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="428" dy="0">Catalog result</tspan></text>
+<line x1="336" y1="1762" x2="152" y2="1762" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#reply)"/>
+<rect x="154" y="1770" width="180" height="24" rx="4" fill="#fff" opacity=".97"/>
+<text x="244" y="1783" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#1e293b"><tspan x="244" dy="0">Render grid/list and page numbers</tspan></text>
 </svg>

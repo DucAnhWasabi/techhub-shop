@@ -163,9 +163,9 @@ Auth -> DB : SELECT user by normalized email
 DB --> Auth : User and password hash
 Auth -> Auth : Compare password with bcrypt
 Auth --> API : Authenticated user or null
-API -> Session : Create Passport session
-API --> Browser : User data or 401 error
-Browser --> Customer : Redirect to /account on success
+    API -> Session : Create Passport session
+    API --> Browser : User data or 401 error
+    Browser --> Customer : Redirect to home/account on success
 @enduml
 
 ' 03-logout.md
@@ -207,9 +207,11 @@ actor "Customer" as Customer #DBEAFE
 boundary "Browser" as Browser #BFDBFE
 control "Express API" as API #DCFCE7
 control "Passport" as Passport #DCFCE7
+control "Auth Service" as Auth #DCFCE7
 database "PostgreSQL" as DB #EDE9FE
 database "Redis Session" as Session #EDE9FE
 entity "Google or Facebook" as Provider #FEE2E2
+entity "SMTP mailer or local log" as Mailer #FEE2E2
 Customer -> Browser : Click OAuth provider
 Browser -> API : GET /api/auth/{provider}
 API -> Passport : Check configured strategy
@@ -219,16 +221,26 @@ Provider --> Browser : Redirect with callback code
 Browser -> API : GET /api/auth/{provider}/callback
 API -> Provider : Exchange code and load profile
 Provider --> API : Provider id, email and display name
-API -> DB : Find oauth_accounts by provider and provider_user_id
-alt Existing linked account
-DB --> API : Existing customer
-else New provider account
-API -> DB : Find or create user by email
-API -> DB : Insert oauth_accounts link
-DB --> API : Customer account
-end
+API -> DB : Find or create user and oauth_accounts link
+DB --> API : Customer with password_hash present/absent
+alt Password already set
 API -> Session : Create Passport session
-API --> Browser : Redirect to /account
+API --> Browser : Redirect to storefront
+else First login or account has no password
+API -> Auth : requestPasswordSetup(email)
+Auth -> DB : Store SHA-256 token hash, expires in 30 minutes
+Auth -> Mailer : Send one-time setup link
+API --> Browser : Redirect to /check-email without login session
+Customer -> Browser : Open setup link from email
+Browser -> API : GET /set-password?token
+Customer -> Browser : Enter and confirm password
+Browser -> API : POST /api/auth/set-password + CSRF
+API -> Auth : Verify token, expiry and matching password
+Auth -> DB : Set bcrypt password and consume token
+API -> Session : Create Passport session
+API --> Browser : Success
+Browser --> Customer : Redirect to storefront
+end
 @enduml
 
 ' 05-catalog.md
@@ -446,6 +458,7 @@ control "Auth Service" as Auth #DCFCE7
 database "PostgreSQL" as DB #EDE9FE
 database "Redis Rate Limit" as Redis #EDE9FE
 entity "Nodemailer or Local Log" as Mailer #FEE2E2
+entity "Google or Facebook" as Provider #FEE2E2
 Customer -> Browser : Submit email at /forgot-password
 Browser -> API : POST /api/auth/forgot-password + CSRF token
 API -> Redis : Check forgot-password rate limit
@@ -468,6 +481,23 @@ Auth -> DB : Find matching unused, unexpired code with row lock
 Auth -> DB : Update password hash
 Auth -> DB : Mark reset codes as used
 API --> Browser : Password reset success
+Customer -> Browser : Request password setup for OAuth-only account
+Browser -> API : POST /api/auth/request-password-setup + CSRF
+API -> Auth : requestPasswordSetup(email)
+Auth -> DB : Require active user with password_hash IS NULL
+Auth -> Auth : Generate random one-time token; store SHA-256 hash
+Auth -> DB : Expire old unused tokens; insert 30-minute token
+Auth -> Mailer : Send link to /set-password?token
+Mailer --> Customer : One-time password setup link
+Customer -> Browser : Set and confirm password from link
+Browser -> API : POST /api/auth/set-password + token/password/confirmation
+API -> Auth : setPasswordWithToken(...)
+Auth -> DB : Lock valid token; require password_hash IS NULL
+Auth -> DB : Save bcrypt hash and mark tokens used
+API -> DB : Load authenticated user
+API -> API : Create Passport session
+API --> Browser : Password set and session established
+Browser --> Customer : Redirect to storefront
 @enduml
 
 ' 11-cart.md
@@ -527,17 +557,18 @@ control "Checkout Service" as Checkout #DCFCE7
 control "Cart Service" as Cart #DCFCE7
 database "PostgreSQL" as DB #EDE9FE
 entity "Mailer or local log" as Mailer #FEE2E2
+entity "VNPay sandbox" as VNPay #FEE2E2
 Customer -> Browser : Chọn địa chỉ lưu hoặc nhập địa chỉ khác
 Guest -> Browser : Nhập email, tên và địa chỉ giao hàng
 Browser -> API : POST /api/checkout/quote + coupon/điểm + CSRF
 API -> Cart : Resolve cart hiện tại
 API -> Checkout : Kiểm tra item, tồn kho, coupon và số dư loyalty
 Checkout -> DB : Đọc cart, variants, discount và loyalty_balance
-Checkout -> Checkout : Tính giảm giá, thuế 10%, phí ship, COD và điểm
+Checkout -> Checkout : Tính giảm giá, thuế 10%, phí ship và loyalty
 Checkout --> API : Quote đã tính
 API --> Browser : Quote để người mua xác nhận
-Customer -> Browser : Xác nhận đặt COD
-Guest -> Browser : Xác nhận đặt COD
+Customer -> Browser : Chọn COD hoặc VNPay Sandbox
+Guest -> Browser : Chọn COD hoặc VNPay Sandbox
 Browser -> API : POST /api/checkout/place-order + thông tin giao hàng + CSRF
 API -> Checkout : Bắt đầu transaction đặt hàng
 Checkout -> Cart : Resolve cart
@@ -547,9 +578,25 @@ Checkout -> DB : Insert order và order_items snapshot
 Checkout -> DB : Trừ tồn kho; ghi status history
 Checkout -> DB : Tăng used_count, ghi redemption và loyalty ledger
 Checkout -> DB : Xóa cart_items và COMMIT
+alt Chọn COD
 Checkout -> Mailer : Gửi email xác nhận sau commit
 Mailer --> Checkout : Gửi được hoặc lỗi được ghi log
-API --> Browser : Mã đơn, tổng COD, trạng thái email
+API --> Browser : Order và thông tin email
+Browser -> Browser : Chuyển tới /checkout/result?method=cod
+else Chọn VNPay Sandbox
+API -> API : Tạo URL VNPay có chữ ký
+API --> Browser : Redirect tới cổng VNPay
+Browser -> VNPay : Người mua hoàn tất hoặc hủy thanh toán
+VNPay --> API : GET /api/checkout/vnpay-return có chữ ký
+API -> Checkout : Xác minh chữ ký, số tiền, mã phản hồi và trạng thái
+Checkout -> DB : Đánh dấu payment paid/failed; cập nhật lịch sử nếu thành công
+opt Thanh toán VNPay thành công
+Checkout -> Mailer : Gửi email xác nhận đơn sau commit
+end
+API --> Browser : Redirect tới /checkout/result?method=vnpay&status
+end
+Browser --> Customer : Hiển thị kết quả COD/VNPay
+Browser --> Guest : Hiển thị kết quả COD/VNPay
 Customer -> Browser : Mở lịch sử /orders
 Browser -> API : GET /api/me/orders?page&limit
 API -> DB : Đọc các đơn của customer hiện tại

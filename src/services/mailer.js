@@ -30,6 +30,22 @@ async function sendPasswordReset(email, code) {
   });
 }
 
+async function sendPasswordSetup(email, token) {
+  const transport = createTransport();
+  const setupUrl = `${(process.env.BASE_URL || 'http://localhost:8080').replace(/\/$/, '')}/set-password?token=${encodeURIComponent(token)}`;
+  if (!transport) {
+    if (process.env.NODE_ENV !== 'production') console.info(`Link đặt mật khẩu cho ${email}: ${setupUrl}`);
+    return;
+  }
+  await transport.sendMail({
+    from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    to: email,
+    subject: 'Tạo mật khẩu TechHub',
+    text: `Mở liên kết sau để tạo mật khẩu cho tài khoản TechHub của bạn. Liên kết chỉ dùng một lần và hết hạn sau 30 phút: ${setupUrl}`,
+    html: `<p>Mở liên kết để tạo mật khẩu cho tài khoản TechHub:</p><p><a href="${setupUrl}">Tạo mật khẩu</a></p><p>Liên kết chỉ dùng một lần và hết hạn sau 30 phút.</p>`
+  });
+}
+
 async function sendOrderConfirmation(order) {
   const transport = createTransport();
   if (!transport) {
@@ -48,4 +64,4 @@ async function sendOrderConfirmation(order) {
   return true;
 }
 
-module.exports = { sendOrderConfirmation, sendPasswordReset };
+module.exports = { sendOrderConfirmation, sendPasswordReset, sendPasswordSetup };

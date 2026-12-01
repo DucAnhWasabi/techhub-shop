@@ -1,6 +1,8 @@
 ﻿# TechHub Shop — ERD theo nhóm nghiệp vụ
 
-Các hình bên dưới bám theo `db/schema.sql` và migration hiện tại. ERD được tách nhỏ để dễ đọc; bảng cha/con nối với nhau bằng đường quan hệ có cardinality. Vì đường quan hệ đã biểu diễn khóa ngoại, các box chỉ liệt kê khóa chính và thuộc tính đáng chú ý, không lặp lại cột FK.
+Các hình bên dưới bám theo `db/schema.sql` và migration hiện tại. ERD được tách nhỏ để dễ đọc; đường nối thể hiện quan hệ và cardinality. Các box ghi PK, FK cùng những thuộc tính đáng chú ý.
+
+Các SVG được render từ Mermaid source trong file này bằng `node scripts/render-diagrams.js`. `password_reset_tokens` được dùng chung cho mã khôi phục password và token tạo password lần đầu; schema hiện không lưu loại token riêng.
 
 Ký hiệu ở đầu mỗi đường nói số bản ghi có thể tham gia quan hệ: `||` là đúng một, `o|` là không hoặc một, `o{` là không hoặc nhiều. Ví dụ `USERS ||--o{ ADDRESSES` nghĩa một user có thể có nhiều địa chỉ, còn mỗi địa chỉ thuộc đúng một user. Với quan hệ tùy chọn, phía `o|` khớp FK nullable trong schema.
 
@@ -18,23 +20,27 @@ erDiagram
         uuid id PK
         text email UK
         text full_name
+        text password_hash nullable
         text role
         boolean is_banned
         integer loyalty_balance
     }
     OAUTH_ACCOUNTS {
         uuid id PK
+        uuid user_id FK
         text provider
         text provider_user_id
     }
     PASSWORD_RESET_TOKENS {
         uuid id PK
+        uuid user_id FK
         text token_hash UK
         timestamptz expires_at
         timestamptz used_at
     }
     ADDRESSES {
         uuid id PK
+        uuid user_id FK
         text recipient_name
         text phone
         text line1
@@ -43,7 +49,7 @@ erDiagram
     }
 
     USERS ||--o{ OAUTH_ACCOUNTS : liên_kết
-    USERS ||--o{ PASSWORD_RESET_TOKENS : yêu_cầu
+    USERS ||--o{ PASSWORD_RESET_TOKENS : password_token
     USERS ||--o{ ADDRESSES : sở_hữu
 ```
 
@@ -73,15 +79,19 @@ erDiagram
         uuid id PK
         text name
         text slug UK
+        uuid brand_id FK
+        uuid category_id FK
         text status
     }
     PRODUCT_IMAGES {
         uuid id PK
+        uuid product_id FK
         text image_url
         integer position
     }
     VARIANTS {
         uuid id PK
+        uuid product_id FK
         text sku UK
         text name
         bigint price_vnd
@@ -90,11 +100,15 @@ erDiagram
     }
     REVIEWS {
         uuid id PK
+        uuid product_id FK
+        uuid user_id FK nullable
         text author_name
         text body
     }
     RATINGS {
         uuid id PK
+        uuid product_id FK
+        uuid user_id FK
         smallint stars
         timestamptz updated_at
     }
@@ -131,14 +145,18 @@ erDiagram
     USERS {
         uuid id PK
         text email UK
+        text full_name
     }
     CARTS {
         uuid id PK
+        uuid user_id FK nullable
         text guest_token_hash UK
         timestamptz created_at
     }
     CART_ITEMS {
         uuid id PK
+        uuid cart_id FK
+        uuid variant_id FK
         integer quantity
     }
     VARIANTS {
@@ -171,17 +189,25 @@ erDiagram
         uuid id PK
         text email UK
         text full_name
+        integer loyalty_balance
     }
     ORDERS {
         uuid id PK
         text order_number UK
+        uuid user_id FK
+        uuid discount_id FK nullable
         jsonb shipping_address_snapshot
         bigint subtotal_vnd
         bigint total_vnd
         text status
+        text payment_method
+        text payment_status
+        text payment_reference nullable
     }
     ORDER_ITEMS {
         uuid id PK
+        uuid order_id FK
+        uuid variant_id FK nullable
         text sku_snapshot
         text product_name_snapshot
         bigint unit_price_vnd
@@ -190,6 +216,8 @@ erDiagram
     }
     ORDER_STATUS_HISTORY {
         uuid id PK
+        uuid order_id FK
+        uuid changed_by_user_id FK nullable
         text status
         text note
         timestamptz created_at
@@ -227,6 +255,7 @@ erDiagram
     }
     DISCOUNTS {
         uuid id PK
+        uuid created_by_admin_id FK
         text code UK
         text discount_type
         bigint value
@@ -242,11 +271,16 @@ erDiagram
     }
     DISCOUNT_REDEMPTIONS {
         uuid id PK
+        uuid discount_id FK
+        uuid order_id FK UK
+        uuid user_id FK
         bigint discount_vnd
         timestamptz created_at
     }
     LOYALTY_POINTS {
         uuid id PK
+        uuid user_id FK
+        uuid order_id FK nullable
         text type
         integer points
         bigint amount_vnd
@@ -275,6 +309,6 @@ Discount redemption có tối đa một dòng cho mỗi order nhờ UNIQUE `orde
 
 ## Phạm vi tính năng theo source hiện tại
 
-- Đã có cart, quote/checkout COD, tạo order trong transaction, coupon, loyalty, email sau commit và customer order history.
-- Đã có admin dashboard/analytics, quản lý sản phẩm/customer/order và discount; luồng admin được mô tả ở `bonus/13-admin.md`.
+- Đã có cart, quote/checkout COD và VNPay sandbox, tạo order trong transaction, coupon, loyalty, email sau commit và customer order history. Đơn được tạo trước khi trả khách sang VNPay; callback xác minh chữ ký/số tiền rồi cập nhật payment status và trang kết quả.
+- Đã có admin dashboard/analytics, quản lý sản phẩm/customer/order và discount; luồng admin được mô tả trong `bonus/README.md` và các hình `bonus/diagrams/13-admin-*.svg`.
 - Source có luồng tích hợp VNPay sandbox; hình ERD mô tả schema chứ không biểu diễn callback hay hệ thống bên ngoài.

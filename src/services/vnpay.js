@@ -43,12 +43,12 @@ async function processResult(params) {
     const result = await client.query('SELECT * FROM orders WHERE order_number=$1 FOR UPDATE', [params.vnp_TxnRef]);
     if (!result.rowCount) { await client.query('ROLLBACK'); return { ok: false, code: '_order_not_found' }; }
     order = result.rows[0];
-    if (String(Number(order.total_vnd) * 100) !== String(params.vnp_Amount)) { await client.query('ROLLBACK'); return { ok: false, code: '金额不匹配' }; }
+    if (String(Number(order.total_vnd) * 100) !== String(params.vnp_Amount)) { await client.query('ROLLBACK'); return { ok: false, code: '04' }; }
     alreadyPaid = order.payment_status === 'paid';
     if (!alreadyPaid && params.vnp_ResponseCode === '00' && params.vnp_TransactionStatus === '00') {
       await client.query("UPDATE orders SET payment_status='paid',payment_reference=$2,status='confirmed',updated_at=NOW() WHERE id=$1", [order.id, params.vnp_TransactionNo]);
       await client.query("INSERT INTO order_status_history(order_id,status,note) VALUES($1,'confirmed','VNPay sandbox payment successful.')", [order.id]);
-    } else if (!alreadyPaid && params.vnp_ResponseCode !== '00') {
+    } else if (!alreadyPaid && (params.vnp_ResponseCode !== '00' || params.vnp_TransactionStatus !== '00')) {
       await client.query("UPDATE orders SET payment_status='failed',updated_at=NOW() WHERE id=$1 AND payment_status='unpaid'", [order.id]);
     }
     await client.query('COMMIT');
@@ -58,6 +58,7 @@ async function processResult(params) {
     const { rows: items } = await db.query('SELECT product_name_snapshot AS product_name,variant_name_snapshot AS variant_name,quantity,line_total_vnd FROM order_items WHERE order_id=$1 ORDER BY id', [order.id]);
     try { await sendOrderConfirmation({ ...order, items }); } catch (error) { console.error('Could not send VNPay order email:', error.message); }
   }
-  return { ok: alreadyPaid || params.vnp_ResponseCode === '00', code: alreadyPaid ? '00' : params.vnp_ResponseCode };
+  const ok = alreadyPaid || (params.vnp_ResponseCode === '00' && params.vnp_TransactionStatus === '00');
+  return { ok, code: ok ? '00' : params.vnp_ResponseCode, orderId: order.id, orderNumber: order.order_number };
 }
 module.exports = { createPaymentUrl, processResult };

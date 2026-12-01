@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
 const { normalizeEmail, validEmail } = require('./validation');
-const { sendPasswordReset } = require('./mailer');
+const { sendPasswordReset, sendPasswordSetup } = require('./mailer');
 
 async function authenticate(email, password) {
   const normalized = normalizeEmail(email);
@@ -47,6 +47,55 @@ async function requestPasswordReset(email) {
   await sendPasswordReset(rows[0].email, code);
 }
 
+async function requestPasswordSetup(email) {
+  const normalized = normalizeEmail(email);
+  if (!validEmail(normalized)) return;
+  const { rows } = await db.query(
+    'SELECT id,email FROM users WHERE email=$1 AND is_banned=FALSE AND password_hash IS NULL', [normalized]
+  );
+  if (!rows.length) return;
+  const token = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  await db.query('DELETE FROM password_reset_tokens WHERE user_id=$1 AND used_at IS NULL', [rows[0].id]);
+  await db.query(
+    `INSERT INTO password_reset_tokens(user_id,token_hash,expires_at)
+     VALUES($1,$2,NOW() + INTERVAL '30 minutes')`, [rows[0].id, tokenHash]
+  );
+  await sendPasswordSetup(rows[0].email, token);
+}
+
+async function setPasswordWithToken(token, password, confirmPassword) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{40,50}$/.test(token)) {
+    throw Object.assign(new Error('Liên kết tạo mật khẩu không hợp lệ hoặc đã hết hạn.'), { status: 400 });
+  }
+  if (typeof password !== 'string' || password.length < 10 || password.length > 128 || password !== confirmPassword) {
+    throw Object.assign(new Error('Mật khẩu phải dài 10–128 ký tự và hai ô nhập phải khớp nhau.'), { status: 400 });
+  }
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query(
+      `SELECT t.id,t.user_id,u.email,u.full_name,u.role,u.loyalty_balance FROM password_reset_tokens t
+       JOIN users u ON u.id=t.user_id
+       WHERE t.token_hash=$1 AND t.used_at IS NULL AND t.expires_at>NOW()
+         AND u.is_banned=FALSE AND u.password_hash IS NULL
+       FOR UPDATE OF t`, [tokenHash]
+    );
+    if (!found.rowCount) throw Object.assign(new Error('Liên kết tạo mật khẩu không hợp lệ hoặc đã hết hạn.'), { status: 400 });
+    const hash = await bcrypt.hash(password, 12);
+    const updated = await client.query(
+      'UPDATE users SET password_hash=$2,updated_at=NOW() WHERE id=$1 AND password_hash IS NULL RETURNING id,email,full_name,role,loyalty_balance',
+      [found.rows[0].user_id, hash]
+    );
+    if (!updated.rowCount) throw Object.assign(new Error('Tài khoản đã có mật khẩu. Hãy đăng nhập.'), { status: 409 });
+    await client.query('UPDATE password_reset_tokens SET used_at=NOW() WHERE user_id=$1 AND used_at IS NULL', [found.rows[0].user_id]);
+    await client.query('COMMIT');
+    return updated.rows[0];
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+}
+
 async function resetPassword(email, code, newPassword) {
   const normalizedEmail = normalizeEmail(email);
   if (!validEmail(normalizedEmail) || typeof code !== 'string' || !/^[A-Z0-9]{8}$/i.test(code)) {
@@ -75,4 +124,4 @@ async function resetPassword(email, code, newPassword) {
   finally { client.release(); }
 }
 
-module.exports = { authenticate, changePassword, requestPasswordReset, resetPassword };
+module.exports = { authenticate, changePassword, requestPasswordReset, requestPasswordSetup, resetPassword, setPasswordWithToken };

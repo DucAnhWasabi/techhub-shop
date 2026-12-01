@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="760" viewBox="0 0 1360 760">
+<defs><marker id="arch-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8z" fill="#334155"/></marker></defs>
+<rect width="100%" height="100%" fill="#f8fafc"/><text x="680" y="38" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#0f172a">15 · Product search: Elasticsearch with PostgreSQL fallback</text>
+<path d="M280 291 L350 291" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arch-arrow)"/>
+<rect x="245" y="272" width="140" height="20" rx="4" fill="#fff" stroke="#cbd5e1"/><text x="315" y="286" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#334155">GET catalog?q</text>
+<path d="M580 291 L690 141" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arch-arrow)"/>
+<rect x="565" y="197" width="140" height="20" rx="4" fill="#fff" stroke="#cbd5e1"/><text x="635" y="211" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#334155">full-text IDs</text>
+<path d="M690 141 L580 291" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arch-arrow)"/>
+<rect x="565" y="197" width="140" height="20" rx="4" fill="#fff" stroke="#cbd5e1"/><text x="635" y="211" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#334155">matching IDs</text>
+<path d="M580 291 L690 431" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arch-arrow)"/>
+<rect x="565" y="342" width="140" height="20" rx="4" fill="#fff" stroke="#cbd5e1"/><text x="635" y="356" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#334155">filters + page</text>
+<path d="M920 431 L1040 291" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arch-arrow)"/>
+<rect x="910" y="342" width="140" height="20" rx="4" fill="#fff" stroke="#cbd5e1"/><text x="980" y="356" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#334155">product rows</text>
+<path d="M280 601 L690 431" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arch-arrow)"/>
+<rect x="415" y="497" width="140" height="20" rx="4" fill="#fff" stroke="#cbd5e1"/><text x="485" y="511" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#334155">commit product</text>
+<path d="M280 601 L690 141" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arch-arrow)"/>
+<rect x="415" y="352" width="140" height="20" rx="4" fill="#fff" stroke="#cbd5e1"/><text x="485" y="366" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#334155">best-effort index sync</text>
+<rect x="50" y="250" width="230" height="82" rx="10" fill="#dbeafe" stroke="#334155" stroke-width="1.7"/>
+<text x="165" y="281" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#0f172a">Visitor</text>
+<text x="165" y="305" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#475569">Search keyword + filters</text>
+<rect x="350" y="250" width="230" height="82" rx="10" fill="#dcfce7" stroke="#334155" stroke-width="1.7"/>
+<text x="465" y="281" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#0f172a">Catalog API</text>
+<text x="465" y="305" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#475569">Validate query, filters and paging</text>
+<rect x="690" y="100" width="230" height="82" rx="10" fill="#ffedd5" stroke="#334155" stroke-width="1.7"/>
+<text x="805" y="131" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#0f172a">Elasticsearch</text>
+<text x="805" y="155" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#475569">Full-text query returns product IDs</text>
+<rect x="690" y="390" width="230" height="82" rx="10" fill="#ede9fe" stroke="#334155" stroke-width="1.7"/>
+<text x="805" y="421" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#0f172a">PostgreSQL</text>
+<text x="805" y="445" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#475569">Authoritative product data + pagination</text>
+<rect x="1040" y="250" width="230" height="82" rx="10" fill="#dbeafe" stroke="#334155" stroke-width="1.7"/>
+<text x="1155" y="281" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#0f172a">Catalog results</text>
+<text x="1155" y="305" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#475569">Products, sort and page numbers</text>
+<rect x="50" y="560" width="230" height="82" rx="10" fill="#dbeafe" stroke="#334155" stroke-width="1.7"/>
+<text x="165" y="591" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#0f172a">Admin product update</text>
+<text x="165" y="615" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#475569">Create / edit / delete</text>
+</svg>

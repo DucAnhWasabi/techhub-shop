@@ -77,10 +77,12 @@ document.querySelector('#address-form').addEventListener('submit', async (event)
 });
 
 document.querySelector('#addresses').addEventListener('click', async (event) => {
-  const id = event.target.dataset.default || event.target.dataset.delete || event.target.dataset.edit;
+  const button = event.target.closest('button[data-default], button[data-delete], button[data-edit]');
+  if (!button) return;
+  const id = button.dataset.default || button.dataset.delete || button.dataset.edit;
   if (!id) return;
   try {
-    if (event.target.dataset.edit) {
+    if (button.dataset.edit) {
       const address = currentAddresses.find((item) => item.id === id);
       if (!address) return;
       const form = document.querySelector('#address-form');
@@ -98,9 +100,9 @@ document.querySelector('#addresses').addEventListener('click', async (event) => 
       form.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    if (event.target.dataset.default) await request(`/api/me/addresses/${id}/default`, 'PATCH');
+    if (button.dataset.default) await request(`/api/me/addresses/${id}/default`, 'PATCH');
     else await request(`/api/me/addresses/${id}`, 'DELETE');
-    show(event.target.dataset.default ? 'Đã đổi địa chỉ mặc định.' : 'Đã xóa địa chỉ.');
+    show(button.dataset.default ? 'Đã đổi địa chỉ mặc định.' : 'Đã xóa địa chỉ.');
     await loadAccount();
   } catch (error) { show(error.message, true); }
 });
