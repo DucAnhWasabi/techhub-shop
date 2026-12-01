@@ -252,6 +252,8 @@ async function updateOrderStatus(id, actorId, body) {
     const order = await client.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [id]);
     if (!order.rowCount) fail('Không tìm thấy đơn hàng.', 404);
     if (order.rows[0].status === 'cancelled' && body.status !== 'cancelled') fail('Đơn đã hủy không thể chuyển lại trạng thái khác.');
+    const transitions = { pending: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: [], delivered: [], cancelled: [] };
+    if (!transitions[order.rows[0].status]?.includes(body.status)) fail('Chỉ cập nhật theo đúng trình tự: shop xác nhận, chuẩn bị hàng, rồi gửi hàng.');
     await client.query('UPDATE orders SET status=$2,updated_at=NOW() WHERE id=$1', [id,body.status]);
     await client.query('INSERT INTO order_status_history(order_id,status,note,changed_by_user_id) VALUES($1,$2,$3,$4)', [id,body.status,note,actorId]);
     await client.query('COMMIT');
