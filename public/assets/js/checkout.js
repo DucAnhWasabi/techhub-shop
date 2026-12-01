@@ -147,9 +147,3 @@ if (paymentResult) {
   show(paymentResult === 'success' ? 'Thanh toán VNPay thành công. Đơn hàng đã được xác nhận và email sẽ được gửi.' : 'Thanh toán chưa thành công. Đơn hàng chưa được xác nhận.', paymentResult !== 'success');
   notice.classList.remove('d-none');
 }
-if (paymentResult === 'verify') {
-  form.classList.add('d-none'); document.querySelector('.checkout-steps').classList.add('d-none');
-  show('TechHub chua xac minh duoc ket qua tu VNPay. Vui long khong thanh toan lai; kiem tra lich su don hang hoac lien he cua hang.', false);
-  notice.className = 'alert alert-warning';
-  notice.classList.remove('d-none');
-}

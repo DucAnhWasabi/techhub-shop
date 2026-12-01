@@ -46,34 +46,6 @@ async function getDiscount(client, code, lock = false) {
   return discount;
 }
 
-async function expirePaymentIntents() {
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-    const expired = await client.query(
-      `SELECT id,user_id,discount_id,points_reserved FROM payment_intents
-       WHERE status='pending' AND expires_at<=NOW() FOR UPDATE SKIP LOCKED`
-    );
-    for (const intent of expired.rows) {
-      await client.query(
-        `UPDATE variants v SET stock_quantity=v.stock_quantity+i.quantity,updated_at=NOW()
-         FROM payment_intent_items i WHERE i.intent_id=$1 AND i.variant_id=v.id`, [intent.id]
-      );
-      if (intent.discount_id) {
-        await client.query('UPDATE discounts SET used_count=GREATEST(used_count-1,0) WHERE id=$1', [intent.discount_id]);
-      }
-      if (intent.points_reserved) {
-        await client.query('UPDATE users SET loyalty_balance=loyalty_balance+$2,updated_at=NOW() WHERE id=$1', [intent.user_id,intent.points_reserved]);
-      }
-      await client.query(
-        `UPDATE payment_intents SET status='expired',failure_code='expired',updated_at=NOW() WHERE id=$1`, [intent.id]
-      );
-    }
-    await client.query('COMMIT');
-  } catch (error) { await client.query('ROLLBACK'); throw error; }
-  finally { client.release(); }
-}
-
 function discountAmount(discount, subtotal) {
   if (!discount) return 0;
   const value = Number(discount.value);
@@ -81,7 +53,6 @@ function discountAmount(discount, subtotal) {
 }
 
 async function quote(req, res, input = {}) {
-  await expirePaymentIntents();
   if (req.user?.role && req.user.role !== 'customer') throw Object.assign(new Error('Chỉ customer mới có thể checkout.'), { status: 403 });
   const cartId = await cart.resolveCart(req, res);
   const client = await db.connect();
@@ -150,8 +121,6 @@ async function resolveShippingAddress(client, req, input, fullName) {
 }
 
 async function placeOrder(req, res, input = {}) {
-  if (input.paymentMethod === 'vnpay') return require('./paymentIntentService').start(req,res,input);
-  await expirePaymentIntents();
   if (req.user && req.user.role !== 'customer') throw Object.assign(new Error('Chỉ customer mới có thể checkout.'), { status: 403 });
   const cartId = await cart.resolveCart(req, res);
   const client = await db.connect();
@@ -257,13 +226,10 @@ async function placeOrder(req, res, input = {}) {
   );
   let emailSent = false;
   if (order.payment_method !== 'vnpay') {
-    try {
-      emailSent = await sendOrderConfirmation({ ...order, items: orderItems });
-      if (emailSent) await db.query('UPDATE orders SET confirmation_email_sent_at=NOW() WHERE id=$1', [order.id]);
-    }
+    try { emailSent = await sendOrderConfirmation({ ...order, items: orderItems }); }
     catch (error) { console.error(`Không gửi được email xác nhận đơn ${order.order_number}:`, error.message); }
   }
-  return { ...order, items: orderItems, emailSent, pointsEarned };
+  return { ...order, emailSent, pointsEarned };
 }
 
-module.exports = { expirePaymentIntents, normalizeCouponCode, placeOrder, quote };
+module.exports = { normalizeCouponCode, placeOrder, quote };
