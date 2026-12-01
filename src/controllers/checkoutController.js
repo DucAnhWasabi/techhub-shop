@@ -20,9 +20,20 @@ async function vnpayReturn(req, res) {
   try {
     const result = await vnpay.processResult(req.query);
     if (result.ok && result.orderId) req.session.lastVnpayOrderId = result.orderId;
-    return res.redirect(`${(process.env.BASE_URL || '').replace(/\/$/,'')}/checkout?payment=${result.ok ? 'success' : 'failed'}`);
-  } catch (_error) {
-    return res.redirect(`${(process.env.BASE_URL || '').replace(/\/$/,'')}/checkout?payment=failed`);
+    if (!result.ok) {
+      console.warn('VNPay return was not finalized', {
+        code:result.code,
+        accepted:result.accepted,
+        txnRef:typeof req.query.vnp_TxnRef === 'string' ? req.query.vnp_TxnRef : undefined,
+        responseCode:typeof req.query.vnp_ResponseCode === 'string' ? req.query.vnp_ResponseCode : undefined,
+        transactionStatus:typeof req.query.vnp_TransactionStatus === 'string' ? req.query.vnp_TransactionStatus : undefined
+      });
+    }
+    const payment = result.ok ? 'success' : result.accepted ? 'failed' : 'verify';
+    return res.redirect(`${(process.env.BASE_URL || '').replace(/\/$/,'')}/checkout?payment=${payment}`);
+  } catch (error) {
+    console.error('VNPay return processing error:', error.message);
+    return res.redirect(`${(process.env.BASE_URL || '').replace(/\/$/,'')}/checkout?payment=verify`);
   }
 }
 
