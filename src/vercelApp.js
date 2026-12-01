@@ -13,6 +13,7 @@ app.use('/assets', express.static(path.join(__dirname, '../public/assets')));
 app.use(apiApp);
 
 app.get('/', (_req, res) => res.render('home'));
+app.get('/privacy', (_req, res) => res.render('privacy'));
 app.get('/products', (_req, res) => res.render('catalog', { pageTitle: 'Tất cả sản phẩm', categorySlug: '' }));
 app.get('/categories/:slug', (req, res) => res.render('catalog', { pageTitle: 'Danh mục sản phẩm', categorySlug: req.params.slug }));
 app.get('/search', (_req, res) => res.render('catalog', { pageTitle: 'Kết quả tìm kiếm', categorySlug: '' }));
