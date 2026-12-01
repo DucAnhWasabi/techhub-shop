@@ -34,31 +34,81 @@ function createPaymentUrl(order, ip) {
   params.vnp_SecureHash = signature(params, cfg.secret);
   return `${cfg.url}?${Object.keys(params).sort().map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`).join('&')}`;
 }
-async function processResult(params) {
+async function clearPaidCart(order, req) {
+  let cartResult = await db.query('SELECT id FROM carts WHERE user_id=$1', [order.user_id]);
+  if (!cartResult.rowCount && req?.cookies?.['techhub.cart']) {
+    const tokenHash = crypto.createHash('sha256').update(req.cookies['techhub.cart']).digest('hex');
+    cartResult = await db.query('SELECT id FROM carts WHERE guest_token_hash=$1', [tokenHash]);
+  }
+  if (!cartResult.rowCount) return;
+  await db.query(
+    `DELETE FROM cart_items WHERE cart_id=$1 AND variant_id IN
+     (SELECT variant_id FROM order_items WHERE order_id=$2 AND variant_id IS NOT NULL)`, [cartResult.rows[0].id, order.id]
+  );
+}
+
+async function processResult(params, req) {
   if (!valid(params)) return { ok: false, code: '97' };
   const client = await db.connect();
-  let order, alreadyPaid = false;
+  let order, paymentStatus;
   try {
     await client.query('BEGIN');
     const result = await client.query('SELECT * FROM orders WHERE order_number=$1 FOR UPDATE', [params.vnp_TxnRef]);
     if (!result.rowCount) { await client.query('ROLLBACK'); return { ok: false, code: '_order_not_found' }; }
     order = result.rows[0];
     if (String(Number(order.total_vnd) * 100) !== String(params.vnp_Amount)) { await client.query('ROLLBACK'); return { ok: false, code: '04' }; }
-    alreadyPaid = order.payment_status === 'paid';
-    if (!alreadyPaid && params.vnp_ResponseCode === '00' && params.vnp_TransactionStatus === '00') {
-      await client.query("UPDATE orders SET payment_status='paid',payment_reference=$2,status='confirmed',updated_at=NOW() WHERE id=$1", [order.id, params.vnp_TransactionNo]);
-      await client.query("INSERT INTO order_status_history(order_id,status,note) VALUES($1,'confirmed','VNPay sandbox payment successful.')", [order.id]);
-    } else if (!alreadyPaid && (params.vnp_ResponseCode !== '00' || params.vnp_TransactionStatus !== '00')) {
-      await client.query("UPDATE orders SET payment_status='failed',updated_at=NOW() WHERE id=$1 AND payment_status='unpaid'", [order.id]);
+    paymentStatus = order.payment_status;
+    if (paymentStatus === 'unpaid' && params.vnp_ResponseCode === '00' && params.vnp_TransactionStatus === '00') {
+      await client.query("UPDATE orders SET payment_status='paid',payment_reference=$2,updated_at=NOW() WHERE id=$1", [order.id, params.vnp_TransactionNo]);
+      const earned = Math.floor(Number(order.total_vnd) / 10000);
+      if (earned > 0) {
+        const existing = await client.query("SELECT 1 FROM loyalty_points WHERE order_id=$1 AND type='earned'", [order.id]);
+        if (!existing.rowCount) {
+          await client.query('UPDATE users SET loyalty_balance=loyalty_balance+$2,updated_at=NOW() WHERE id=$1', [order.user_id, earned]);
+          await client.query("INSERT INTO loyalty_points(user_id,order_id,type,points,amount_vnd) VALUES($1,$2,'earned',$3,$4)", [order.user_id, order.id, earned, earned * 1000]);
+        }
+      }
+      paymentStatus = 'paid';
+    } else if ((paymentStatus === 'unpaid' || (paymentStatus === 'failed' && order.status !== 'cancelled')) &&
+      (params.vnp_ResponseCode !== '00' || params.vnp_TransactionStatus !== '00')) {
+      const cancelled = params.vnp_ResponseCode === '24';
+      const failureStatus = cancelled ? 'cancelled' : 'failed';
+      await client.query("UPDATE orders SET payment_status=$2,status='cancelled',updated_at=NOW() WHERE id=$1", [order.id, failureStatus]);
+      await client.query(
+        `UPDATE variants v SET stock_quantity=v.stock_quantity+reserved.quantity,updated_at=NOW()
+         FROM (SELECT variant_id,SUM(quantity)::int AS quantity FROM order_items WHERE order_id=$1 AND variant_id IS NOT NULL GROUP BY variant_id) reserved
+         WHERE v.id=reserved.variant_id`, [order.id]
+      );
+      const redemptions = await client.query('DELETE FROM discount_redemptions WHERE order_id=$1 RETURNING discount_id', [order.id]);
+      for (const redemption of redemptions.rows) {
+        await client.query('UPDATE discounts SET used_count=GREATEST(used_count-1,0) WHERE id=$1', [redemption.discount_id]);
+      }
+      const redeemed = await client.query("DELETE FROM loyalty_points WHERE order_id=$1 AND type='redeemed' RETURNING user_id,points", [order.id]);
+      for (const entry of redeemed.rows) {
+        await client.query('UPDATE users SET loyalty_balance=loyalty_balance-$2,updated_at=NOW() WHERE id=$1', [entry.user_id, entry.points]);
+      }
+      const earnedBeforePayment = await client.query("DELETE FROM loyalty_points WHERE order_id=$1 AND type='earned' RETURNING user_id,points", [order.id]);
+      for (const entry of earnedBeforePayment.rows) {
+        await client.query('UPDATE users SET loyalty_balance=GREATEST(loyalty_balance-$2,0),updated_at=NOW() WHERE id=$1', [entry.user_id, entry.points]);
+      }
+      const note = cancelled ? 'Khách hàng đã hủy giao dịch VNPay.' : `Thanh toán VNPay thất bại (mã ${params.vnp_ResponseCode || 'không rõ'}).`;
+      await client.query("INSERT INTO order_status_history(order_id,status,note) VALUES($1,'cancelled',$2)", [order.id, note]);
+      paymentStatus = failureStatus;
     }
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
-  if (!alreadyPaid && params.vnp_ResponseCode === '00' && params.vnp_TransactionStatus === '00') {
-    const { rows: items } = await db.query('SELECT product_name_snapshot AS product_name,variant_name_snapshot AS variant_name,quantity,line_total_vnd FROM order_items WHERE order_id=$1 ORDER BY id', [order.id]);
-    try { await sendOrderConfirmation({ ...order, items }); } catch (error) { console.error('Could not send VNPay order email:', error.message); }
+  if (paymentStatus === 'paid') {
+    try { await clearPaidCart(order, req); }
+    catch (error) { console.error('Could not clear paid items from cart:', error.message); }
   }
-  const ok = alreadyPaid || (params.vnp_ResponseCode === '00' && params.vnp_TransactionStatus === '00');
-  return { ok, code: ok ? '00' : params.vnp_ResponseCode, orderId: order.id, orderNumber: order.order_number };
+  if (paymentStatus === 'paid' && params.vnp_ResponseCode === '00' && params.vnp_TransactionStatus === '00') {
+    const { rows: items } = await db.query('SELECT product_name_snapshot AS product_name,variant_name_snapshot AS variant_name,quantity,line_total_vnd FROM order_items WHERE order_id=$1 ORDER BY id', [order.id]);
+    if (order.payment_status !== 'paid') {
+      try { await sendOrderConfirmation({ ...order, items }); } catch (error) { console.error('Could not send VNPay order email:', error.message); }
+    }
+  }
+  const ok = paymentStatus === 'paid';
+  return { ok, code: ok ? '00' : (paymentStatus === 'cancelled' ? '24' : paymentStatus === 'failed' ? (params.vnp_ResponseCode || '99') : params.vnp_ResponseCode), orderId: order.id, orderNumber: order.order_number, paymentStatus };
 }
 module.exports = { createPaymentUrl, processResult };

@@ -125,7 +125,6 @@ async function placeOrder(req, res, input = {}) {
   const cartId = await cart.resolveCart(req, res);
   const client = await db.connect();
   let order;
-  let pointsEarned = 0;
   try {
     await client.query('BEGIN');
     await client.query('SELECT id FROM carts WHERE id=$1 FOR UPDATE', [cartId]);
@@ -163,7 +162,6 @@ async function placeOrder(req, res, input = {}) {
       });
     }
     const totals = calculateTotals(subtotal, discountVnd, pointsRequested);
-    pointsEarned = totals.earnedPoints;
     const pointsRedeemed = Math.floor(totals.loyaltyRedeemedVnd / 1000);
     const orderNumber = `TH-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const inserted = await client.query(
@@ -207,14 +205,7 @@ async function placeOrder(req, res, input = {}) {
          VALUES($1,$2,'redeemed',$3,$4)`, [customer.id,order.id,-pointsRedeemed,-totals.loyaltyRedeemedVnd]
       );
     }
-    if (totals.earnedPoints > 0) {
-      await client.query('UPDATE users SET loyalty_balance=loyalty_balance+$2,updated_at=NOW() WHERE id=$1', [customer.id,totals.earnedPoints]);
-      await client.query(
-        `INSERT INTO loyalty_points(user_id,order_id,type,points,amount_vnd)
-         VALUES($1,$2,'earned',$3,$4)`, [customer.id,order.id,totals.earnedPoints,totals.earnedPoints*1000]
-      );
-    }
-    await client.query('DELETE FROM cart_items WHERE cart_id=$1', [cartId]);
+    if (input.paymentMethod !== 'vnpay') await client.query('DELETE FROM cart_items WHERE cart_id=$1', [cartId]);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
@@ -229,7 +220,7 @@ async function placeOrder(req, res, input = {}) {
     try { emailSent = await sendOrderConfirmation({ ...order, items: orderItems }); }
     catch (error) { console.error(`Không gửi được email xác nhận đơn ${order.order_number}:`, error.message); }
   }
-  return { ...order, emailSent, pointsEarned };
+  return { ...order, emailSent, pointsEarned: 0 };
 }
 
 module.exports = { normalizeCouponCode, placeOrder, quote };

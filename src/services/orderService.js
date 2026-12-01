@@ -9,8 +9,9 @@ async function listOrders(userId, query) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const currentPage = Math.min(page, totalPages);
   const { rows } = await db.query(
-    `SELECT id,order_number,status,total_vnd,created_at,
-       (SELECT COUNT(*)::int FROM order_items oi WHERE oi.order_id=o.id) AS item_count
+    `SELECT id,order_number,status,payment_method,payment_status,total_vnd,created_at,
+       (SELECT COALESCE(json_agg(json_build_object('name',product_name_snapshot,'quantity',quantity) ORDER BY id),'[]'::json)
+        FROM order_items oi WHERE oi.order_id=o.id) AS items
      FROM orders o WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3`,
     [userId,limit,(currentPage-1)*limit]
   );
@@ -19,7 +20,7 @@ async function listOrders(userId, query) {
 
 async function getOrder(userId, orderId) {
   const orderResult = await db.query(
-    `SELECT id,order_number,status,email,recipient_name,shipping_address_snapshot,subtotal_vnd,
+    `SELECT id,order_number,status,payment_method,payment_status,payment_reference,email,recipient_name,shipping_address_snapshot,subtotal_vnd,
       discount_vnd,loyalty_redeemed_vnd,tax_vnd,shipping_fee_vnd,total_vnd,created_at
      FROM orders WHERE id=$1 AND user_id=$2`, [orderId,userId]
   );
@@ -38,4 +39,35 @@ async function getOrder(userId, orderId) {
   return { ...order, items: items.rows, statusHistory: history.rows };
 }
 
-module.exports = { getOrder, listOrders };
+async function confirmReceived(userId, orderId) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      'SELECT id,status,payment_method,total_vnd FROM orders WHERE id=$1 AND user_id=$2 FOR UPDATE', [orderId,userId]
+    );
+    if (!result.rowCount) throw Object.assign(new Error('KhÃ´ng tÃ¬m tháº¥y Ä‘Æ¡n hÃ ng.'), { status: 404 });
+    const order = result.rows[0];
+    if (order.status !== 'shipped') throw Object.assign(new Error('Chá»‰ cÃ³ thá»ƒ xÃ¡c nháº­n Ä‘Ã£ nháº­n hÃ ng khi shop Ä‘Ã£ gá»­i Ä‘Æ¡n.'), { status: 409 });
+
+    await client.query(
+      "UPDATE orders SET status='delivered',payment_status=CASE WHEN payment_method='cod' THEN 'paid' ELSE payment_status END,updated_at=NOW() WHERE id=$1", [orderId]
+    );
+    await client.query(
+      "INSERT INTO order_status_history(order_id,status,note,changed_by_user_id) VALUES($1,'delivered','KhÃ¡ch hÃ ng xÃ¡c nháº­n Ä‘Ã£ nháº­n hÃ ng.', $2)", [orderId,userId]
+    );
+    const earned = Math.floor(Number(order.total_vnd) / 10000);
+    const existing = await client.query("SELECT 1 FROM loyalty_points WHERE order_id=$1 AND type='earned'", [orderId]);
+    if (earned > 0 && !existing.rowCount) {
+      await client.query('UPDATE users SET loyalty_balance=loyalty_balance+$2,updated_at=NOW() WHERE id=$1', [userId,earned]);
+      await client.query(
+        "INSERT INTO loyalty_points(user_id,order_id,type,points,amount_vnd) VALUES($1,$2,'earned',$3,$4)", [userId,orderId,earned,earned*1000]
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+  return getOrder(userId, orderId);
+}
+
+module.exports = { confirmReceived, getOrder, listOrders };

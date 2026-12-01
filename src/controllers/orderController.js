@@ -12,4 +12,10 @@ async function detail(req, res) {
   res.json({ data });
 }
 
-module.exports = { detail, list };
+async function confirmReceived(req, res) {
+  if (!isUuid(req.params.id)) return res.status(404).json({ error: 'KhÃ´ng tÃ¬m tháº¥y Ä‘Æ¡n hÃ ng.' });
+  const data = await orders.confirmReceived(req.user.id, req.params.id);
+  res.json({ data });
+}
+
+module.exports = { confirmReceived, detail, list };

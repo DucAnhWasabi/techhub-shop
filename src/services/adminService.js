@@ -3,7 +3,7 @@ const { parseInteger } = require('./catalogService');
 const { cleanText, isUuid, normalizeEmail, validEmail } = require('./validation');
 const productSearch = require('./searchService');
 
-const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'cancelled'];
 const slugify = (value) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
@@ -33,7 +33,7 @@ async function dashboard() {
   const [stats, bestSellers] = await Promise.all([
     db.query(`SELECT (SELECT COUNT(*)::int FROM users WHERE role='customer') AS total_users,
       (SELECT COUNT(*)::int FROM users WHERE role='customer' AND created_at >= date_trunc('month',NOW())) AS new_users,
-      (SELECT COUNT(*)::int FROM orders) AS total_orders,
+      (SELECT COUNT(*)::int FROM orders WHERE status<>'cancelled') AS total_orders,
       (SELECT COALESCE(SUM(total_vnd),0)::bigint FROM orders WHERE status<>'cancelled') AS revenue`),
     db.query(`SELECT oi.product_name_snapshot AS name,SUM(oi.quantity)::int AS quantity,
       SUM(oi.line_total_vnd)::bigint AS revenue FROM order_items oi JOIN orders o ON o.id=oi.order_id

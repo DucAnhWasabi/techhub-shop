@@ -3,7 +3,7 @@ const money = (n) => `${Number(n || 0).toLocaleString('en-US')}đ`;
 const dateTime = (value) => new Date(value).toLocaleString('vi-VN');
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const statusLabels = { pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', processing: 'Đang xử lý', shipped: 'Đang giao', delivered: 'Đã giao', cancelled: 'Đã hủy' };
-const statuses = Object.keys(statusLabels);
+const statuses = Object.keys(statusLabels).filter((status) => status !== 'delivered');
 let csrfToken;
 let currentProducts = [];
 let currentUsers = [];

@@ -39,15 +39,15 @@ function updateSelectedVariant() {
   document.querySelectorAll('.variant-option').forEach((item) => item.classList.toggle('selected', item.contains(input)));
 }
 
-function renderReviews(data, append = false) {
+function renderReviews(data) {
   const container = document.querySelector('#reviews');
-  const markup = data.length ? data.map((review) => `
+  const reviews = Array.isArray(data.data) ? data.data : [];
+  const markup = reviews.length ? reviews.map((review) => `
     <article class="review-card"><div class="d-flex justify-content-between gap-2"><strong>${escapeHtml(review.author_name)}</strong>
       <time class="small text-secondary" datetime="${escapeHtml(review.created_at)}">${new Date(review.created_at).toLocaleString('vi-VN')}</time></div>
       <p class="mb-0 mt-2 review-body">${escapeHtml(review.body)}</p></article>`).join('')
     : '<div class="text-secondary">Chưa có bình luận. Hãy là người đầu tiên chia sẻ nhận xét.</div>';
-  if (append) container.insertAdjacentHTML('afterbegin', markup);
-  else container.innerHTML = markup;
+  container.innerHTML = markup;
   const pages = Array.from({ length: data.totalPages }, (_, index) => index + 1);
   document.querySelector('#review-pagination').innerHTML = pages.map((page) =>
     `<button class="page-button ${page === data.page ? 'active' : ''}" data-review-page="${page}" aria-current="${page === data.page ? 'page' : 'false'}">${page}</button>`
@@ -118,11 +118,14 @@ async function start() {
     }
   }
   const socket = io({ path: '/socket.io', transports: ['websocket'] });
-  socket.on('connect', () => socket.emit('product:join', product.id));
-  socket.on('product:review:new', (review) => renderReviews({ data: [review], page: reviewPage, totalPages: 1 }, true));
-  socket.on('product:rating:updated', (rating) => {
-    document.querySelector('#rating-summary').textContent = `${Number(rating.average_rating).toFixed(1)} ★ · ${Number(rating.rating_count)} đánh giá`;
-  });
+  if (typeof io === 'function') {
+    const socket = io({ path: '/socket.io', transports: ['websocket'] });
+    socket.on('connect', () => socket.emit('product:join', product.id));
+    socket.on('product:review:new', () => loadReviews(reviewPage).catch((error) => showNotice(error.message, true)));
+    socket.on('product:rating:updated', (rating) => {
+      document.querySelector('#rating-summary').textContent = `${Number(rating.average_rating).toFixed(1)} ★ · ${Number(rating.rating_count)} đánh giá`;
+    });
+  }
 }
 
 document.querySelector('#product-detail').addEventListener('click', async (event) => {
