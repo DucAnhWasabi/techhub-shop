@@ -227,7 +227,8 @@ async function listOrders(query) {
   const { values, where } = dateFilter(query);
   return paged(`SELECT COUNT(*)::int AS total FROM orders o ${where}`,
     `SELECT o.id,o.order_number,o.email,o.recipient_name,
-       CASE WHEN o.status='confirmed'
+       CASE WHEN o.payment_method='vnpay' AND o.payment_status IN ('failed','cancelled') THEN 'cancelled'
+         WHEN o.status='confirmed'
          AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
          AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL)
          THEN 'pending' ELSE o.status END AS status,o.total_vnd,o.created_at,u.full_name AS customer_name
@@ -237,7 +238,8 @@ async function listOrders(query) {
 
 async function getOrder(id) {
   const { rows } = await db.query(`SELECT o.*,u.full_name AS customer_name,
-      CASE WHEN o.status='confirmed'
+      CASE WHEN o.payment_method='vnpay' AND o.payment_status IN ('failed','cancelled') THEN 'cancelled'
+        WHEN o.status='confirmed'
         AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
         AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL)
         THEN 'pending' ELSE o.status END AS display_status
@@ -249,7 +251,11 @@ async function getOrder(id) {
     db.query(`SELECT h.status,h.note,h.created_at,u.full_name AS changed_by FROM order_status_history h
       LEFT JOIN users u ON u.id=h.changed_by_user_id WHERE h.order_id=$1
       AND NOT (h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
-      ORDER BY h.created_at DESC,h.id DESC`, [id])
+      UNION ALL
+      SELECT 'cancelled','VNPay payment was not completed.',NULL::text,o.updated_at FROM orders o
+      WHERE o.id=$1 AND o.payment_method='vnpay' AND o.payment_status IN ('failed','cancelled')
+        AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='cancelled')
+      ORDER BY created_at DESC`, [id])
   ]);
   return { ...order, items: items.rows, statusHistory: history.rows };
 }
@@ -260,11 +266,13 @@ async function updateOrderStatus(id, actorId, body) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    const order = await client.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [id]);
+    const order = await client.query('SELECT status,payment_method,payment_status FROM orders WHERE id=$1 FOR UPDATE', [id]);
     if (!order.rowCount) fail('Không tìm thấy đơn hàng.', 404);
     if (order.rows[0].status === 'cancelled' && body.status !== 'cancelled') fail('Đơn đã hủy không thể chuyển lại trạng thái khác.');
     let currentStatus = order.rows[0].status;
-    if (currentStatus === 'confirmed') {
+    if (order.rows[0].payment_method === 'vnpay' && ['failed', 'cancelled'].includes(order.rows[0].payment_status)) {
+      currentStatus = 'cancelled';
+    } else if (currentStatus === 'confirmed') {
       const legacy = await client.query(`SELECT EXISTS (
         SELECT 1 FROM order_status_history h WHERE h.order_id=$1 AND h.status='confirmed' AND h.changed_by_user_id IS NULL
           AND h.note ILIKE '%VNPay sandbox payment successful%'

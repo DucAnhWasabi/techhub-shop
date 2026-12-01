@@ -10,7 +10,8 @@ async function listOrders(userId, query) {
   const currentPage = Math.min(page, totalPages);
   const { rows } = await db.query(
     `SELECT id,order_number,
-       CASE WHEN o.status='confirmed'
+       CASE WHEN o.payment_method='vnpay' AND o.payment_status IN ('failed','cancelled') THEN 'cancelled'
+         WHEN o.status='confirmed'
          AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
          AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL)
          THEN 'pending' ELSE o.status END AS status,
@@ -26,7 +27,8 @@ async function listOrders(userId, query) {
 async function getOrder(userId, orderId) {
   const orderResult = await db.query(
     `SELECT id,order_number,
-      CASE WHEN o.status='confirmed'
+      CASE WHEN o.payment_method='vnpay' AND o.payment_status IN ('failed','cancelled') THEN 'cancelled'
+        WHEN o.status='confirmed'
         AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
         AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL)
         THEN 'pending' ELSE o.status END AS status,
@@ -42,10 +44,14 @@ async function getOrder(userId, orderId) {
        FROM order_items WHERE order_id=$1 ORDER BY id`, [orderId]
     ),
     db.query(
-      `SELECT status,note,changed_by_user_id,created_at FROM order_status_history
+      `SELECT status,note,changed_by_user_id,created_at FROM order_status_history h
        WHERE order_id=$1
          AND NOT (status='confirmed' AND changed_by_user_id IS NULL AND note ILIKE '%VNPay sandbox payment successful%')
-       ORDER BY created_at DESC,id DESC`, [orderId]
+       UNION ALL
+       SELECT 'cancelled','VNPay payment was not completed.',NULL::uuid,o.updated_at FROM orders o
+       WHERE o.id=$1 AND o.payment_method='vnpay' AND o.payment_status IN ('failed','cancelled')
+         AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='cancelled')
+       ORDER BY created_at DESC`, [orderId]
     )
   ]);
   return { ...order, items: items.rows, statusHistory: history.rows };
