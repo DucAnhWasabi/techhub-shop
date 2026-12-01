@@ -27,7 +27,6 @@
       <div id="oauth-buttons" class="d-flex gap-2"><a class="btn btn-outline-light flex-fill" href="/api/auth/google">Google</a><a class="btn btn-outline-light flex-fill" href="/api/auth/facebook">Facebook</a></div>
       <div id="oauth-note" class="small text-secondary mt-2 d-none">Quản trị viên chưa cấu hình OAuth trong tệp .env.</div>
       <div class="d-flex justify-content-between small mt-3"><a href="/forgot-password">Quên mật khẩu?</a><a href="/register">Tạo tài khoản</a></div>
-      <p class="small mt-2 mb-0"><a href="/setup-password">Đăng nhập Google/Facebook lần đầu? Tạo mật khẩu bằng email</a></p>
     <% } else if (mode === 'forgot') { %>
       <p class="text-secondary">Nhập email để nhận mã xác minh đặt lại mật khẩu nếu tài khoản tồn tại.</p>
       <form id="forgot-form" novalidate><label class="form-label" for="email">Email</label><input class="form-control mb-4" id="email" name="email" type="email" required autocomplete="email"><button class="btn btn-info w-100 fw-semibold">Gửi mã xác minh</button></form>

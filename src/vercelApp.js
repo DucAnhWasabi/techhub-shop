@@ -26,6 +26,10 @@ app.get('/login', (_req, res) => res.render('auth', { mode: 'login', title: 'Đ�
 app.get('/register', (_req, res) => res.render('auth', { mode: 'register', title: 'Tạo tài khoản' }));
 app.get('/forgot-password', (_req, res) => res.render('auth', { mode: 'forgot', title: 'Khôi phục mật khẩu' }));
 app.get('/reset-password', (_req, res) => res.render('auth', { mode: 'reset', title: 'Đặt mật khẩu mới' }));
+app.get('/set-password', (_req, res) => res.render('auth', { mode: 'set-password', title: 'Tạo mật khẩu' }));
+app.get('/setup-password', (_req, res) => res.render('auth', { mode: 'setup-password', title: 'Tạo mật khẩu đăng nhập' }));
+app.get('/check-email', (_req, res) => res.render('auth', { mode: 'check-email', title: 'Kiểm tra email' }));
+app.get('/checkout/result', (_req, res) => res.render('checkout-result'));
 app.get('/account', (_req, res) => res.render('account'));
 app.get('/admin', (_req, res) => res.render('admin'));
 
