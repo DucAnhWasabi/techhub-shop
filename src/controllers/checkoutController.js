@@ -1,29 +1,43 @@
 const checkout = require('../services/checkoutService');
 const vnpay = require('../services/vnpay');
+const paymentIntents = require('../services/paymentIntentService');
 
 async function quote(req, res) {
-  res.json({ data: await checkout.quote(req, res, req.body) });
+  res.json({ data: await checkout.quote(req,res,req.body) });
 }
 
 async function placeOrder(req, res) {
-  const result = await checkout.placeOrder(req, res, req.body);
+  if (req.body.paymentMethod === 'vnpay') vnpay.assertConfigured();
+  const result = await checkout.placeOrder(req,res,req.body);
   if (req.body.paymentMethod === 'vnpay') {
-    result.paymentUrl = vnpay.createPaymentUrl(result, req.ip);
-    return res.status(201).json({ data: result });
+    result.paymentUrl = vnpay.createPaymentUrl(result,req.ip);
+    return res.status(201).json({ data:result });
   }
-  res.status(201).json({ data: result });
+  res.status(201).json({ data:result });
 }
 
 async function vnpayReturn(req, res) {
   try {
     const result = await vnpay.processResult(req.query);
-    return res.redirect(`${(process.env.BASE_URL || '').replace(/\/$/, '')}/checkout?payment=${result.ok ? 'success' : 'failed'}`);
-  } catch (error) { return res.redirect(`${(process.env.BASE_URL || '').replace(/\/$/, '')}/checkout?payment=failed`); }
+    if (result.ok && result.orderId) req.session.lastVnpayOrderId = result.orderId;
+    return res.redirect(`${(process.env.BASE_URL || '').replace(/\/$/,'')}/checkout?payment=${result.ok ? 'success' : 'failed'}`);
+  } catch (_error) {
+    return res.redirect(`${(process.env.BASE_URL || '').replace(/\/$/,'')}/checkout?payment=failed`);
+  }
 }
 
 async function vnpayIpn(req, res) {
   const result = await vnpay.processResult(req.query);
-  res.json({ RspCode: result.ok ? '00' : result.code === '_order_not_found' ? '01' : result.code === '金额不匹配' ? '04' : '97', Message: result.ok ? 'Confirm Success' : 'Invalid signature or payment' });
+  const code = result.accepted ? '00' : ['01','04'].includes(result.code) ? result.code : '97';
+  res.json({ RspCode:code,Message:result.accepted ? 'Confirm Success' : 'Invalid payment notification' });
 }
 
-module.exports = { placeOrder, quote, vnpayReturn, vnpayIpn };
+async function paymentResult(req, res) {
+  const orderId = req.session?.lastVnpayOrderId;
+  if (!orderId) return res.json({ data:null });
+  const order = await paymentIntents.getOrderForResult(orderId,req.user?.id || null);
+  if (!order) return res.json({ data:null });
+  res.json({ data:order });
+}
+
+module.exports = { paymentResult, placeOrder, quote, vnpayReturn, vnpayIpn };
