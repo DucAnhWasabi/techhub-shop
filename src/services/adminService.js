@@ -226,19 +226,30 @@ function dateFilter(query) {
 async function listOrders(query) {
   const { values, where } = dateFilter(query);
   return paged(`SELECT COUNT(*)::int AS total FROM orders o ${where}`,
-    `SELECT o.id,o.order_number,o.email,o.recipient_name,o.status,o.total_vnd,o.created_at,u.full_name AS customer_name
+    `SELECT o.id,o.order_number,o.email,o.recipient_name,
+       CASE WHEN o.status='confirmed'
+         AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
+         AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL)
+         THEN 'pending' ELSE o.status END AS status,o.total_vnd,o.created_at,u.full_name AS customer_name
      FROM orders o JOIN users u ON u.id=o.user_id ${where} ORDER BY o.created_at DESC,o.id DESC
      LIMIT $${values.length+1} OFFSET $${values.length+2}`, values, query);
 }
 
 async function getOrder(id) {
-  const { rows } = await db.query(`SELECT o.*,u.full_name AS customer_name FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=$1`, [id]);
+  const { rows } = await db.query(`SELECT o.*,u.full_name AS customer_name,
+      CASE WHEN o.status='confirmed'
+        AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
+        AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL)
+        THEN 'pending' ELSE o.status END AS display_status
+    FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=$1`, [id]);
   if (!rows.length) return null;
-  const order = rows[0];
+  const order = { ...rows[0], status: rows[0].display_status };
   const [items,history] = await Promise.all([
     db.query('SELECT * FROM order_items WHERE order_id=$1 ORDER BY id', [id]),
     db.query(`SELECT h.status,h.note,h.created_at,u.full_name AS changed_by FROM order_status_history h
-      LEFT JOIN users u ON u.id=h.changed_by_user_id WHERE h.order_id=$1 ORDER BY h.created_at DESC,h.id DESC`, [id])
+      LEFT JOIN users u ON u.id=h.changed_by_user_id WHERE h.order_id=$1
+      AND NOT (h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
+      ORDER BY h.created_at DESC,h.id DESC`, [id])
   ]);
   return { ...order, items: items.rows, statusHistory: history.rows };
 }
@@ -252,8 +263,18 @@ async function updateOrderStatus(id, actorId, body) {
     const order = await client.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [id]);
     if (!order.rowCount) fail('Không tìm thấy đơn hàng.', 404);
     if (order.rows[0].status === 'cancelled' && body.status !== 'cancelled') fail('Đơn đã hủy không thể chuyển lại trạng thái khác.');
+    let currentStatus = order.rows[0].status;
+    if (currentStatus === 'confirmed') {
+      const legacy = await client.query(`SELECT EXISTS (
+        SELECT 1 FROM order_status_history h WHERE h.order_id=$1 AND h.status='confirmed' AND h.changed_by_user_id IS NULL
+          AND h.note ILIKE '%VNPay sandbox payment successful%'
+      ) AND NOT EXISTS (
+        SELECT 1 FROM order_status_history h WHERE h.order_id=$1 AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL
+      ) AS payment_only_confirmation`, [id]);
+      if (legacy.rows[0].payment_only_confirmation) currentStatus = 'pending';
+    }
     const transitions = { pending: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: [], delivered: [], cancelled: [] };
-    if (!transitions[order.rows[0].status]?.includes(body.status)) fail('Chỉ cập nhật theo đúng trình tự: shop xác nhận, chuẩn bị hàng, rồi gửi hàng.');
+    if (!transitions[currentStatus]?.includes(body.status)) fail('Chỉ cập nhật theo đúng trình tự: shop xác nhận, chuẩn bị hàng, rồi gửi hàng.');
     await client.query('UPDATE orders SET status=$2,updated_at=NOW() WHERE id=$1', [id,body.status]);
     await client.query('INSERT INTO order_status_history(order_id,status,note,changed_by_user_id) VALUES($1,$2,$3,$4)', [id,body.status,note,actorId]);
     await client.query('COMMIT');

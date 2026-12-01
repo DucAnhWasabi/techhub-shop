@@ -12,13 +12,14 @@ async function load() {
   const target = document.querySelector('#orders-list');
   target.innerHTML = result.data.length ? result.data.map((order) => {
     const paymentLabel = order.payment_method === 'cod'
-      ? 'COD · thu trực tiếp khi giao'
-      : order.payment_status === 'paid' ? 'VNPay · shop đã nhận tiền'
+      ? (order.payment_status === 'paid' ? 'COD · đã thu khi giao' : 'COD · thu trực tiếp khi giao')
+      : order.payment_status === 'paid' ? 'VNPay · đã thanh toán'
         : order.payment_status === 'failed' ? 'VNPay · thanh toán thất bại'
           : order.payment_status === 'cancelled' ? 'VNPay · đã hủy thanh toán' : 'VNPay · đang chờ thanh toán';
+    const paymentTone = order.payment_status === 'paid' ? 'paid' : order.payment_status === 'failed' || order.payment_status === 'cancelled' ? 'failed' : 'pending';
     const status = statusLabels[order.status] || order.status;
     return `<a class="order-card" href="/orders/${encodeURIComponent(order.id)}"><div><span class="text-secondary small">${new Date(order.created_at).toLocaleString('vi-VN')}</span><h2 class="h6 mt-1 mb-0">${escapeHtml(order.order_number)}</h2><span class="small text-secondary">${order.items.map((item) => `${escapeHtml(item.name)} × ${Number(item.quantity)}`).join(' · ')}</span></div>
-      <div class="text-end"><span class="status-badge status-${escapeHtml(order.status)}">${escapeHtml(status)}</span><span class="d-block small text-secondary mt-1">${escapeHtml(paymentLabel)}</span><strong class="d-block mt-2">${money(order.total_vnd)}</strong></div></a>`;
+      <div class="text-end"><span class="status-badge status-${escapeHtml(order.status)}">Đơn: ${escapeHtml(status)}</span><span class="payment-badge payment-${paymentTone} d-block mt-1">${escapeHtml(paymentLabel)}</span><strong class="d-block mt-2">${money(order.total_vnd)}</strong></div></a>`;
   }).join('') : '<div class="empty-state">Bạn chưa có đơn hàng nào.</div>';
   document.querySelector('#orders-pagination').innerHTML = Array.from({ length: result.totalPages }, (_, index) => `<button class="page-button ${index + 1 === result.page ? 'active' : ''}" data-page="${index + 1}">${index + 1}</button>`).join('');
 }

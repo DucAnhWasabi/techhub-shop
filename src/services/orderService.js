@@ -9,7 +9,12 @@ async function listOrders(userId, query) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const currentPage = Math.min(page, totalPages);
   const { rows } = await db.query(
-    `SELECT id,order_number,status,payment_method,payment_status,total_vnd,created_at,
+    `SELECT id,order_number,
+       CASE WHEN o.status='confirmed'
+         AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
+         AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL)
+         THEN 'pending' ELSE o.status END AS status,
+       payment_method,payment_status,total_vnd,created_at,
        (SELECT COALESCE(json_agg(json_build_object('name',product_name_snapshot,'quantity',quantity) ORDER BY id),'[]'::json)
         FROM order_items oi WHERE oi.order_id=o.id) AS items
      FROM orders o WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3`,
@@ -20,9 +25,14 @@ async function listOrders(userId, query) {
 
 async function getOrder(userId, orderId) {
   const orderResult = await db.query(
-    `SELECT id,order_number,status,payment_method,payment_status,payment_reference,email,recipient_name,shipping_address_snapshot,subtotal_vnd,
+    `SELECT id,order_number,
+      CASE WHEN o.status='confirmed'
+        AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
+        AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='confirmed' AND h.changed_by_user_id IS NOT NULL)
+        THEN 'pending' ELSE o.status END AS status,
+      payment_method,payment_status,payment_reference,email,recipient_name,shipping_address_snapshot,subtotal_vnd,
       discount_vnd,loyalty_redeemed_vnd,tax_vnd,shipping_fee_vnd,total_vnd,created_at
-     FROM orders WHERE id=$1 AND user_id=$2`, [orderId,userId]
+     FROM orders o WHERE id=$1 AND user_id=$2`, [orderId,userId]
   );
   if (!orderResult.rowCount) return null;
   const order = orderResult.rows[0];
@@ -33,7 +43,9 @@ async function getOrder(userId, orderId) {
     ),
     db.query(
       `SELECT status,note,changed_by_user_id,created_at FROM order_status_history
-       WHERE order_id=$1 ORDER BY created_at DESC,id DESC`, [orderId]
+       WHERE order_id=$1
+         AND NOT (status='confirmed' AND changed_by_user_id IS NULL AND note ILIKE '%VNPay sandbox payment successful%')
+       ORDER BY created_at DESC,id DESC`, [orderId]
     )
   ]);
   return { ...order, items: items.rows, statusHistory: history.rows };

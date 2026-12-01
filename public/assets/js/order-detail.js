@@ -12,6 +12,12 @@ async function load() {
   if (!response.ok) throw new Error(result.error || 'Không tìm thấy đơn hàng.');
   const order = result.data;
   const address = order.shipping_address_snapshot || {};
+  const paymentLabel = order.payment_method === 'cod'
+    ? (order.payment_status === 'paid' ? 'COD · đã thu khi giao' : 'COD · thu trực tiếp khi giao')
+    : order.payment_status === 'paid' ? 'VNPay · đã thanh toán'
+      : order.payment_status === 'failed' ? 'VNPay · thanh toán thất bại'
+        : order.payment_status === 'cancelled' ? 'VNPay · đã hủy thanh toán' : 'VNPay · đang chờ thanh toán';
+  const paymentTone = order.payment_status === 'paid' ? 'paid' : order.payment_status === 'failed' || order.payment_status === 'cancelled' ? 'failed' : 'pending';
   document.title = `${order.order_number} — TechHub`;
   const timeline = order.statusHistory.length
     ? `<ol class="status-timeline">${order.statusHistory.map((entry) => `<li><span class="status-badge status-${escapeHtml(entry.status)}">${escapeHtml(labels[entry.status] || entry.status)}</span><time class="small text-secondary ms-2">${new Date(entry.created_at).toLocaleString('vi-VN')}</time>${entry.note ? `<p class="small text-secondary mb-0 mt-1">${escapeHtml(entry.note)}</p>` : ''}</li>`).join('')}</ol>`
@@ -21,6 +27,7 @@ async function load() {
     <p class="small text-secondary">Shop cập nhật các bước xử lý. Khi hàng tới tay bạn, hãy xác nhận đã nhận để hoàn tất đơn.</p>
     ${order.status === 'shipped' ? '<button id="confirm-received" class="btn btn-success btn-sm mb-3">Tôi đã nhận hàng</button>' : ''}
     <p class="text-secondary">Đặt lúc ${new Date(order.created_at).toLocaleString('vi-VN')}</p>
+    <div class="d-flex flex-wrap gap-2 mb-3"><span class="payment-badge payment-${paymentTone}">Thanh toán: ${escapeHtml(paymentLabel)}</span></div>
     <div class="row g-4"><section class="col-lg-7"><div class="auth-panel p-4 rounded-4"><h2 class="h5">Sản phẩm</h2>${order.items.map((item) => `<div class="summary-line align-items-start py-2"><span>${escapeHtml(item.product_name_snapshot)}<small class="d-block text-secondary">${escapeHtml(item.variant_name_snapshot)} · ${escapeHtml(item.sku_snapshot)} × ${item.quantity}</small></span><strong>${money(item.line_total_vnd)}</strong></div>`).join('')}</div>
       <div class="auth-panel p-4 rounded-4 mt-3"><h2 class="h5">Lịch sử trạng thái (mới nhất trước)</h2>${timeline}</div></section>
       <aside class="col-lg-5"><div class="auth-panel p-4 rounded-4"><h2 class="h5">Giao hàng & thanh toán</h2><p>${escapeHtml(order.recipient_name)}<br>${escapeHtml([address.line1,address.line2,address.ward,address.district,address.province,address.postalCode].filter(Boolean).join(', '))}<br>${escapeHtml(order.email)}</p>
