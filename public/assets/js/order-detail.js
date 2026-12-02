@@ -25,7 +25,7 @@ async function load() {
   document.querySelector('#order-detail').innerHTML = `
     <div class="eyebrow">ORDER DETAILS</div><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h1 class="h2 mb-0">${escapeHtml(order.order_number)}</h1><span class="status-badge status-${escapeHtml(order.status)}">${escapeHtml(labels[order.status] || order.status)}</span></div>
     <p class="small text-secondary">Shop cập nhật các bước xử lý. Khi hàng tới tay bạn, hãy xác nhận đã nhận để hoàn tất đơn.</p>
-    ${order.status === 'shipped' ? '<button id="confirm-received" class="btn btn-success btn-sm mb-3">Tôi đã nhận hàng</button>' : ''}
+    ${order.status === 'shipped' ? '<div class="delivery-confirm-box"><div><strong>Đơn hàng đang được vận chuyển</strong><span class="d-block small text-secondary mt-1">Khi đã nhận đủ sản phẩm, xác nhận để hoàn tất đơn.</span></div><button id="confirm-received" class="btn btn-success">Tôi đã nhận hàng</button></div>' : ''}
     <p class="text-secondary">Đặt lúc ${new Date(order.created_at).toLocaleString('vi-VN')}</p>
     <div class="d-flex flex-wrap gap-2 mb-3"><span class="payment-badge payment-${paymentTone}">Thanh toán: ${escapeHtml(paymentLabel)}</span></div>
     <div class="row g-4"><section class="col-lg-7"><div class="auth-panel p-4 rounded-4"><h2 class="h5">Sản phẩm</h2>${order.items.map((item) => `<div class="summary-line align-items-start py-2"><span>${escapeHtml(item.product_name_snapshot)}<small class="d-block text-secondary">${escapeHtml(item.variant_name_snapshot)} · ${escapeHtml(item.sku_snapshot)} × ${item.quantity}</small></span><strong>${money(item.line_total_vnd)}</strong></div>`).join('')}</div>

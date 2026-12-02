@@ -341,6 +341,11 @@ async function updateOrderStatus(id, actorId, body) {
     if (!transitions[currentStatus]?.includes(body.status)) fail('Chỉ cập nhật theo đúng trình tự: shop xác nhận, chuẩn bị hàng, rồi gửi hàng.');
     await client.query('UPDATE orders SET status=$2,updated_at=NOW() WHERE id=$1', [id,body.status]);
     await client.query('INSERT INTO order_status_history(order_id,status,note,changed_by_user_id) VALUES($1,$2,$3,$4)', [id,body.status,note,actorId]);
+    if (currentStatus === 'pending' && body.status === 'confirmed') {
+      const shippingNote = 'Đơn hàng đã được bàn giao cho đơn vị vận chuyển.';
+      await client.query("UPDATE orders SET status='shipped',updated_at=clock_timestamp() WHERE id=$1", [id]);
+      await client.query("INSERT INTO order_status_history(order_id,status,note,changed_by_user_id,created_at) VALUES($1,'shipped',$2,$3,clock_timestamp())", [id,shippingNote,actorId]);
+    }
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
