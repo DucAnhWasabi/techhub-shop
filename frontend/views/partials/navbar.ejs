@@ -1,20 +1,25 @@
 <nav class="navbar navbar-dark border-bottom border-secondary-subtle site-navbar">
   <div class="container site-nav-inner">
     <a class="navbar-brand fw-bold" href="/" aria-label="TechHub - trang chủ">TECHHUB<span>.</span></a>
-    <form class="site-nav-search" action="/search" method="get" role="search">
-      <input class="form-control form-control-sm" type="search" name="q" placeholder="Tìm laptop, linh kiện..." aria-label="Tìm sản phẩm" maxlength="100">
-      <button class="btn btn-info btn-sm" type="submit">Tìm</button>
-    </form>
-    <div class="site-nav-links">
-      <a class="site-nav-link" href="/">Trang chủ</a>
-      <a class="site-nav-link" href="/products">Sản phẩm</a>
-      <a class="site-nav-link" href="/orders" data-nav-customer hidden>Đơn hàng</a>
-      <a class="site-nav-link" href="/account" data-nav-customer hidden>Tài khoản</a>
-      <a class="site-nav-link" href="/admin" data-nav-admin hidden>Quản trị</a>
-      <a class="site-nav-link" href="/login" data-nav-login>Đăng nhập</a>
-      <a class="site-nav-link" href="/register" data-nav-register>Đăng ký</a>
+    <div class="site-nav-actions">
+      <a class="site-cart-link" href="/cart" aria-label="Giỏ hàng" title="Giỏ hàng">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L21 8H6"></path><circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle></svg>
+        <span class="badge text-bg-info" data-nav-cart-count>0</span>
+      </a>
+      <details class="site-account-menu">
+        <summary class="site-account-trigger" aria-label="Mở menu tài khoản" title="Tài khoản">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.8 20c.7-3.5 3.3-5.3 7.2-5.3s6.5 1.8 7.2 5.3"></path></svg>
+        </summary>
+        <div class="site-account-dropdown">
+          <a href="/products">Sản phẩm</a>
+          <a href="/orders" data-nav-customer hidden>Đơn hàng</a>
+          <a href="/account" data-nav-customer hidden>Tài khoản</a>
+          <a href="/admin" data-nav-admin hidden>Quản trị</a>
+          <a href="/login" data-nav-login>Đăng nhập</a>
+          <a href="/register" data-nav-register>Đăng ký</a>
+        </div>
+      </details>
       <button class="btn btn-outline-light btn-sm" type="button" data-nav-logout hidden>Đăng xuất</button>
-      <a class="btn btn-outline-info btn-sm site-cart-link" href="/cart">Giỏ hàng <span class="badge text-bg-info" data-nav-cart-count>0</span></a>
     </div>
   </div>
 </nav>
