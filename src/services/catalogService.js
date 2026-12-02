@@ -101,7 +101,7 @@ async function listProducts(query, source = 'catalog') {
 
 async function getCategories() {
   const { rows } = await db.query(
-    `SELECT c.id,c.name,c.slug,c.description,COUNT(DISTINCT p.id)::int AS product_count
+    `SELECT c.id,c.name,c.slug,c.description,c.parent_id,COUNT(DISTINCT p.id)::int AS product_count
      FROM categories c LEFT JOIN products p ON p.category_id=c.id AND p.status='active'
      GROUP BY c.id ORDER BY c.name`
   );

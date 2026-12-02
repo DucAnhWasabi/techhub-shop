@@ -32,3 +32,15 @@ body { background: #0c111b; color: var(--ink); font-family: Inter, ui-sans-serif
 .variant-editor-row { min-width: 0; padding: .85rem; border: 1px solid #354257; border-radius: .75rem; background: #0f1724; }.variant-editor-row .form-control { min-width: 0; }.variant-editor-row .form-label { color: var(--muted); }
 .payment-badge { display: inline-block; padding: .3rem .6rem; border-radius: 2rem; font-size: .75rem; font-weight: 700; color: #071e38; }.payment-paid { background: #75d9a6; }.payment-pending { background: #ffd166; color: #302000; }.payment-failed { background: #ff929b; color: #3e1115; }
 @media (max-width: 575.98px) { .admin-stat strong { font-size: 1.12rem; }.admin-card { padding: .8rem; }.admin-panel > .d-flex form { width: 100%; }.admin-panel > .d-flex form input { min-width: 0; flex: 1; } }
+.admin-card { box-shadow: 0 10px 28px #05091333; }
+.admin-stat { position: relative; overflow: hidden; }
+.admin-stat::after { content: ""; position: absolute; inset: auto -1rem -2.5rem auto; width: 5.5rem; height: 5.5rem; border: 1px solid #3dd6c633; border-radius: 50%; }
+.admin-panel > .d-flex h2 { letter-spacing: -.02em; }
+#panel-dashboard canvas { max-width: 100%; }
+#panel-dashboard .admin-card h3 { color: var(--ink); }
+#order-detail-panel { scroll-margin-top: 1rem; }
+#order-detail-panel .table-responsive { border: 1px solid #293446; border-radius: .7rem; }
+#order-detail-panel .table > :not(caption) > * > * { border-color: #293446; }
+#category-form { height: 100%; }
+#categories-table td, #orders-table td, #products-table td { vertical-align: middle; }
+@media (max-width: 767.98px) { #panel-dashboard .d-flex.gap-2 { flex-wrap: wrap; } #analytics-period { min-width: 8rem; } #order-detail-panel .row { --bs-gutter-y: 1.25rem; } }

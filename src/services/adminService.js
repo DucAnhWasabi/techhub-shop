@@ -45,7 +45,7 @@ async function dashboard() {
 function dateBounds(query) {
   const period = query.period || 'year';
   const year = parseInteger(query.year, new Date().getFullYear(), { min: 2000, max: 2200 });
-  let start; let end; let bucket;
+  let start; let end; let bucket; let displayEnd;
   if (period === 'year') { start = `${year}-01-01`; end = `${year + 1}-01-01`; bucket = 'month'; }
   else if (period === 'quarter') {
     const quarter = parseInteger(query.quarter, Math.floor(new Date().getMonth() / 3) + 1, { min: 1, max: 4 });
@@ -58,41 +58,57 @@ function dateBounds(query) {
     end = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10); bucket = 'day';
   } else if (period === 'week') {
     const date = query.from ? new Date(query.from) : new Date();
-    if (Number.isNaN(date.getTime())) fail('Ngày bắt đầu không hợp lệ.');
+    if (Number.isNaN(date.getTime()) || (query.from && (!/^\d{4}-\d{2}-\d{2}$/.test(query.from) || date.toISOString().slice(0,10) !== query.from))) fail('Invalid start date.');
     const day = (date.getUTCDay() + 6) % 7;
     const monday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - day));
     start = monday.toISOString().slice(0, 10); end = new Date(monday.getTime() + 7 * 86400000).toISOString().slice(0, 10); bucket = 'day';
   } else if (period === 'range') {
-    start = query.from; end = query.to;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(end || '') || start >= end ||
-      !Number.isFinite(Date.parse(`${start}T00:00:00Z`)) || !Number.isFinite(Date.parse(`${end}T00:00:00Z`))) fail('Khoảng ngày không hợp lệ.');
-    const days = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000;
-    if (days > 366) fail('Khoảng ngày tối đa là 366 ngày.');
+    start = query.from; displayEnd = query.to;
+    const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0,10) === value;
+    if (!validDate(start) || !validDate(displayEnd) || start > displayEnd) fail('Invalid date range.');
+    end = new Date(Date.parse(displayEnd + 'T00:00:00Z') + 86400000).toISOString().slice(0,10);
+    const days = (Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000;
+    if (days > 366) fail('Date range is limited to 366 days.');
     bucket = days > 90 ? 'week' : 'day';
   } else fail('Kiểu kỳ báo cáo không hợp lệ.');
-  return { period, start, end, bucket };
+  return { period, start, end, displayEnd: displayEnd || end, bucket };
 }
 
 async function analytics(query) {
-  const { period, start, end, bucket } = dateBounds(query);
+  const { period, start, end, displayEnd, bucket } = dateBounds(query);
   const duration = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000;
   const previousStart = new Date(Date.parse(`${start}T00:00:00Z`) - duration * 86400000).toISOString().slice(0, 10);
   const previousEnd = start;
   const seriesSql = `WITH order_profit AS (SELECT oi.order_id,
         (SUM(oi.line_total_vnd)-o.discount_vnd-o.loyalty_redeemed_vnd-SUM(oi.unit_cost_vnd*oi.quantity))::bigint AS profit
         FROM order_items oi JOIN orders o ON o.id=oi.order_id GROUP BY oi.order_id,o.discount_vnd,o.loyalty_redeemed_vnd)
-      SELECT date_trunc($1,o.created_at)::date AS bucket,COUNT(*)::int AS orders,
-        COALESCE(SUM(o.total_vnd),0)::bigint AS revenue,COALESCE(SUM(op.profit),0)::bigint AS profit
-      FROM orders o LEFT JOIN order_profit op ON op.order_id=o.id
-      WHERE o.status<>'cancelled' AND o.created_at >= $2::date AND o.created_at < $3::date
-      GROUP BY 1 ORDER BY 1`;
+      , order_totals AS (
+        SELECT date_trunc($1,o.created_at)::date AS bucket,COUNT(*)::int AS orders,
+          COALESCE(SUM(o.total_vnd),0)::bigint AS revenue,COALESCE(SUM(op.profit),0)::bigint AS profit
+        FROM orders o LEFT JOIN order_profit op ON op.order_id=o.id
+        WHERE o.status<>'cancelled' AND o.created_at >= $2::date AND o.created_at < $3::date
+        GROUP BY 1
+      ), product_totals AS (
+        SELECT date_trunc($1,o.created_at)::date AS bucket,COALESCE(SUM(oi.quantity),0)::int AS quantity_sold,
+          COUNT(DISTINCT v.product_id)::int AS products_sold,COUNT(DISTINCT p.category_id)::int AS product_types
+        FROM orders o JOIN order_items oi ON oi.order_id=o.id
+        LEFT JOIN variants v ON v.id=oi.variant_id LEFT JOIN products p ON p.id=v.product_id
+        WHERE o.status<>'cancelled' AND o.created_at >= $2::date AND o.created_at < $3::date
+        GROUP BY 1
+      )
+      SELECT ot.bucket,ot.orders,ot.revenue,ot.profit,COALESCE(pt.quantity_sold,0)::int AS quantity_sold,
+        COALESCE(pt.products_sold,0)::int AS products_sold,COALESCE(pt.product_types,0)::int AS product_types
+      FROM order_totals ot LEFT JOIN product_totals pt USING(bucket) ORDER BY ot.bucket`;
   const [series, totals, previousSeries] = await Promise.all([
     db.query(seriesSql, [bucket, start, end]),
     db.query(`WITH order_profit AS (SELECT oi.order_id,
         (SUM(oi.line_total_vnd)-o.discount_vnd-o.loyalty_redeemed_vnd-SUM(oi.unit_cost_vnd*oi.quantity))::bigint AS profit
         FROM order_items oi JOIN orders o ON o.id=oi.order_id GROUP BY oi.order_id,o.discount_vnd,o.loyalty_redeemed_vnd)
       SELECT COUNT(*)::int AS orders,COALESCE(SUM(o.total_vnd),0)::bigint AS revenue,
-        COALESCE(SUM(op.profit),0)::bigint AS profit
+        COALESCE(SUM(op.profit),0)::bigint AS profit,
+        COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN orders x ON x.id=oi.order_id WHERE x.status<>'cancelled' AND x.created_at >= $1::date AND x.created_at < $2::date),0)::int AS quantity_sold,
+        COALESCE((SELECT COUNT(DISTINCT v.product_id) FROM order_items oi JOIN orders x ON x.id=oi.order_id LEFT JOIN variants v ON v.id=oi.variant_id WHERE x.status<>'cancelled' AND x.created_at >= $1::date AND x.created_at < $2::date),0)::int AS products_sold,
+        COALESCE((SELECT COUNT(DISTINCT p.category_id) FROM order_items oi JOIN orders x ON x.id=oi.order_id LEFT JOIN variants v ON v.id=oi.variant_id LEFT JOIN products p ON p.id=v.product_id WHERE x.status<>'cancelled' AND x.created_at >= $1::date AND x.created_at < $2::date),0)::int AS product_types
       FROM orders o LEFT JOIN order_profit op ON op.order_id=o.id
       WHERE o.status<>'cancelled' AND o.created_at >= $1::date AND o.created_at < $2::date`, [start,end]),
     db.query(seriesSql, [bucket, previousStart, previousEnd])
@@ -101,11 +117,14 @@ async function analytics(query) {
       (SUM(oi.line_total_vnd)-o.discount_vnd-o.loyalty_redeemed_vnd-SUM(oi.unit_cost_vnd*oi.quantity))::bigint AS profit
       FROM order_items oi JOIN orders o ON o.id=oi.order_id GROUP BY oi.order_id,o.discount_vnd,o.loyalty_redeemed_vnd)
     SELECT COUNT(*)::int AS orders,COALESCE(SUM(o.total_vnd),0)::bigint AS revenue,
-      COALESCE(SUM(op.profit),0)::bigint AS profit
+      COALESCE(SUM(op.profit),0)::bigint AS profit,
+      COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN orders x ON x.id=oi.order_id WHERE x.status<>'cancelled' AND x.created_at >= $1::date AND x.created_at < $2::date),0)::int AS quantity_sold,
+      COALESCE((SELECT COUNT(DISTINCT v.product_id) FROM order_items oi JOIN orders x ON x.id=oi.order_id LEFT JOIN variants v ON v.id=oi.variant_id WHERE x.status<>'cancelled' AND x.created_at >= $1::date AND x.created_at < $2::date),0)::int AS products_sold,
+      COALESCE((SELECT COUNT(DISTINCT p.category_id) FROM order_items oi JOIN orders x ON x.id=oi.order_id LEFT JOIN variants v ON v.id=oi.variant_id LEFT JOIN products p ON p.id=v.product_id WHERE x.status<>'cancelled' AND x.created_at >= $1::date AND x.created_at < $2::date),0)::int AS product_types
     FROM orders o LEFT JOIN order_profit op ON op.order_id=o.id
     WHERE o.status<>'cancelled' AND o.created_at >= $1::date AND o.created_at < $2::date`, [previousStart,previousEnd]);
   const dateLabel = (value) => value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
-  return { period, start, end, current: totals.rows[0], previous: previous.rows[0],
+  return { period, start, end: displayEnd || end, current: totals.rows[0], previous: previous.rows[0],
     series: series.rows.map((row) => ({ ...row, bucket: dateLabel(row.bucket) })),
     comparisonSeries: previousSeries.rows.map((row) => ({ ...row, bucket: dateLabel(row.bucket) })) };
 }
@@ -122,6 +141,35 @@ async function listProducts(query) {
      FROM products p JOIN brands b ON b.id=p.brand_id JOIN categories c ON c.id=p.category_id
      LEFT JOIN variants v ON v.product_id=p.id ${where} GROUP BY p.id,b.id,c.id ORDER BY p.created_at DESC
      LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, values, query);
+}
+
+async function saveCategory(id, body) {
+  if (id && !isUuid(id)) fail('Danh mục không hợp lệ.');
+  const name = cleanText(body.name, 100);
+  const description = cleanText(body.description || '', 500);
+  const parentId = body.parentId || null;
+  if (name.length < 2) fail('Tên danh mục phải có ít nhất 2 ký tự.');
+  if (parentId && (!isUuid(parentId) || parentId === id)) fail('Danh mục cha không hợp lệ.');
+  const slug = slugify(name);
+  try {
+    const result = id
+      ? await db.query('UPDATE categories SET name=$2,slug=$3,description=$4,parent_id=$5 WHERE id=$1 RETURNING id,name,slug,description,parent_id', [id,name,slug,description,parentId])
+      : await db.query('INSERT INTO categories(name,slug,description,parent_id) VALUES($1,$2,$3,$4) RETURNING id,name,slug,description,parent_id', [name,slug,description,parentId]);
+    if (!result.rowCount) fail('Không tìm thấy danh mục.', 404);
+    return result.rows[0];
+  } catch (error) {
+    if (error.code === '23505') fail('Tên hoặc đường dẫn danh mục đã tồn tại.', 409);
+    if (error.code === '23503') fail('Không tìm thấy danh mục cha.', 404);
+    throw error;
+  }
+}
+
+async function deleteCategory(id) {
+  if (!isUuid(id)) fail('Danh mục không hợp lệ.');
+  const used = await db.query('SELECT EXISTS(SELECT 1 FROM products WHERE category_id=$1) AS has_products FROM categories WHERE id=$1', [id]);
+  if (!used.rowCount) fail('Không tìm thấy danh mục.', 404);
+  if (used.rows[0].has_products) fail('Không thể xóa danh mục đang được sản phẩm sử dụng.');
+  await db.query('DELETE FROM categories WHERE id=$1', [id]);
 }
 
 async function saveProduct(id, body) {
@@ -281,6 +329,10 @@ async function updateOrderStatus(id, actorId, body) {
       ) AS payment_only_confirmation`, [id]);
       if (legacy.rows[0].payment_only_confirmation) currentStatus = 'pending';
     }
+    if (body.status === 'cancelled' && !note) fail('Vui lòng ghi lý do hủy đơn để khách hàng biết, ví dụ: sản phẩm đã hết hàng.');
+    if (order.rows[0].payment_method === 'vnpay' && order.rows[0].payment_status !== 'paid' && body.status !== 'cancelled') {
+      fail('Chỉ xử lý đơn VNPay sau khi thanh toán thành công.');
+    }
     const transitions = { pending: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: [], delivered: [], cancelled: [] };
     if (!transitions[currentStatus]?.includes(body.status)) fail('Chỉ cập nhật theo đúng trình tự: shop xác nhận, chuẩn bị hàng, rồi gửi hàng.');
     await client.query('UPDATE orders SET status=$2,updated_at=NOW() WHERE id=$1', [id,body.status]);
@@ -316,4 +368,4 @@ async function createDiscount(adminId, body) {
   } catch (error) { if (error.code === '23505') fail('Mã giảm giá đã tồn tại.', 409); throw error; }
 }
 
-module.exports = { ORDER_STATUSES, analytics, createDiscount, dashboard, deleteProduct, getOrder, listDiscounts, listOrders, listProducts, listUsers, saveProduct, updateOrderStatus, updateUser };
+module.exports = { ORDER_STATUSES, analytics, createDiscount, dashboard, deleteCategory, deleteProduct, getOrder, listDiscounts, listOrders, listProducts, listUsers, saveCategory, saveProduct, updateOrderStatus, updateUser };

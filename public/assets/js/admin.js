@@ -7,8 +7,10 @@ const statuses = Object.keys(statusLabels).filter((status) => status !== 'delive
 let csrfToken;
 let currentProducts = [];
 let currentUsers = [];
+let currentCategories = [];
 let dashboardChart;
 let analyticsChart;
+let productAnalyticsChart;
 let productPage = 1;
 let userPage = 1;
 let orderPage = 1;
@@ -71,9 +73,12 @@ async function loadAnalytics() {
   const { data } = await request(`/api/admin/analytics?${analyticsParams()}`);
   const cur = data.current; const prev = data.previous;
   document.querySelector('#analytics-cards').innerHTML = [
-    ['Đơn', cur.orders], ['Doanh thu', money(cur.revenue)], ['Lợi nhuận gộp', money(cur.profit)]
+    ['Đơn hàng', cur.orders], ['Doanh thu', money(cur.revenue)], ['Lợi nhuận gộp', money(cur.profit)],
+    ['Sản phẩm đã bán', Number(cur.quantity_sold || 0).toLocaleString('vi-VN')],
+    ['Mẫu sản phẩm', Number(cur.products_sold || 0).toLocaleString('vi-VN')],
+    ['Loại danh mục', Number(cur.product_types || 0).toLocaleString('vi-VN')]
   ].map(([label,value]) => `<div class="col"><div class="admin-mini-stat"><small>${esc(label)}</small><strong>${esc(value)}</strong></div></div>`).join('');
-  document.querySelector('#analytics-compare').textContent = `So sánh kỳ trước (${data.start} – ${data.end}): ${prev.orders} đơn · doanh thu ${money(prev.revenue)} · lợi nhuận gộp ${money(prev.profit)}.`;
+  document.querySelector('#analytics-compare').textContent = `So sánh kỳ trước (${data.start} – ${data.end}): ${prev.orders} đơn · doanh thu ${money(prev.revenue)} · lợi nhuận gộp ${money(prev.profit)} · ${Number(prev.quantity_sold || 0).toLocaleString('vi-VN')} sản phẩm · ${Number(prev.products_sold || 0).toLocaleString('vi-VN')} mẫu · ${Number(prev.product_types || 0).toLocaleString('vi-VN')} danh mục.`;
   analyticsChart?.destroy();
   analyticsChart = new Chart(document.querySelector('#analytics-chart'), {
     type: 'line', data: { labels: data.series.map((x) => x.bucket), datasets: [
@@ -88,12 +93,35 @@ async function loadAnalytics() {
       orders: { position: 'right', ticks: { color: '#a2adc0', precision: 0 }, grid: { drawOnChartArea: false } }
     } }
   });
+  productAnalyticsChart?.destroy();
+  productAnalyticsChart = new Chart(document.querySelector('#product-analytics-chart'), {
+    type: 'bar', data: { labels: data.series.map((x) => x.bucket), datasets: [
+      { label: 'Đơn vị bán ra', data: data.series.map((x) => x.quantity_sold), backgroundColor: '#78baff88', borderColor: '#78baff', borderWidth: 1, yAxisID: 'units' },
+      { label: 'Mẫu sản phẩm', data: data.series.map((x) => x.products_sold), type: 'line', borderColor: '#3dd6c6', yAxisID: 'types', tension: .25 },
+      { label: 'Danh mục có sản phẩm bán', data: data.series.map((x) => x.product_types), type: 'line', borderColor: '#ffd166', yAxisID: 'types', tension: .25 },
+      { label: 'Đơn vị kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].quantity_sold : null), type: 'line', borderColor: '#b8d8ff', borderDash: [6,4], yAxisID: 'units', tension: .25 },
+      { label: 'Mẫu sản phẩm kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].products_sold : null), type: 'line', borderColor: '#a1eee5', borderDash: [3,3], yAxisID: 'types', tension: .25 },
+      { label: 'Danh mục kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].product_types : null), type: 'line', borderColor: '#ffe5a3', borderDash: [3,3], yAxisID: 'types', tension: .25 }
+    ] }, options: { responsive: true, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: '#e8edf5' } } }, scales: {
+      x: { ticks: { color: '#a2adc0' }, grid: { color: '#293446' } },
+      units: { position: 'left', ticks: { color: '#a2adc0', precision: 0 }, grid: { color: '#293446' } },
+      types: { position: 'right', ticks: { color: '#a2adc0', precision: 0 }, grid: { drawOnChartArea: false } }
+    } }
+  });
 }
 
 async function loadOptions() {
   const [brands,categories] = await Promise.all([request('/api/admin/brands'),request('/api/admin/categories')]);
   document.querySelector('#product-form [name="brandId"]').innerHTML = brands.data.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
   document.querySelector('#product-form [name="categoryId"]').innerHTML = categories.data.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+}
+
+async function loadCategoriesAdmin() {
+  const { data } = await request('/api/admin/categories');
+  currentCategories = data;
+  const parents = document.querySelector('#category-parent');
+  parents.innerHTML = '<option value="">Không có</option>' + data.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  document.querySelector('#categories-table').innerHTML = data.length ? data.map((c) => `<tr><td><strong>${esc(c.name)}</strong><div class="small text-secondary">${esc(c.slug)}</div></td><td>${Number(c.product_count)}</td><td class="text-nowrap"><button class="btn btn-sm btn-outline-info" data-category-edit="${esc(c.id)}">Sửa</button> <button class="btn btn-sm btn-outline-danger" data-category-delete="${esc(c.id)}">Xóa</button></td></tr>`).join('') : '<tr><td colspan="3" class="text-secondary p-4">Chưa có danh mục.</td></tr>';
 }
 
 async function loadProducts() {
@@ -162,16 +190,18 @@ async function loadDiscounts() {
 
 async function showOrder(id) {
   const { data:o } = await request(`/api/admin/orders/${id}`);
+  const address = o.shipping_address_snapshot || {};
+  const addressText = [address.line1,address.line2,address.ward,address.district,address.province,address.postalCode].filter(Boolean).join(', ');
   const nextStatuses = { pending: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: [], delivered: [], cancelled: [] }[o.status] || [];
   const paymentLabel = o.payment_method === 'cod'
     ? (o.payment_status === 'paid' ? 'COD · đã thu khi giao' : 'COD · thu trực tiếp khi giao')
     : o.payment_status === 'paid' ? 'VNPay · đã thanh toán'
-      : o.payment_status === 'failed' ? 'VNPay · thất bại' : 'VNPay · đang chờ';
+      : o.payment_status === 'failed' ? 'VNPay · thất bại' : o.payment_status === 'cancelled' ? 'VNPay · đã hủy' : 'VNPay · đang chờ';
   const paymentTone = o.payment_status === 'paid' ? 'paid' : o.payment_status === 'failed' || o.payment_status === 'cancelled' ? 'failed' : 'pending';
   const panel = document.querySelector('#order-detail-panel'); panel.classList.remove('d-none');
-  panel.innerHTML = `<div class="d-flex flex-wrap justify-content-between gap-2"><div><div class="eyebrow">${esc(o.order_number)}</div><h3 class="h5">${esc(o.customer_name)} · ${esc(o.email)}</h3><div class="small text-secondary">${dateTime(o.created_at)} · ${esc(JSON.stringify(o.shipping_address_snapshot))}</div></div><div class="d-flex flex-wrap gap-2"><span class="status-badge status-${esc(o.status)}">${esc(statusLabels[o.status] || o.status)}</span><span class="payment-badge payment-${paymentTone}">${esc(paymentLabel)}</span></div><button class="btn btn-outline-light btn-sm" id="order-detail-close">Đóng</button></div>
+  panel.innerHTML = `<div class="d-flex flex-wrap justify-content-between gap-2"><div><div class="eyebrow">${esc(o.order_number)}</div><h3 class="h5">${esc(o.customer_name)} · ${esc(o.email)}</h3><div class="small text-secondary">${dateTime(o.created_at)}</div><div class="small text-secondary mt-1">${esc(o.recipient_name)}${addressText ? ` · ${esc(addressText)}` : ''}</div></div><div class="d-flex flex-wrap gap-2"><span class="status-badge status-${esc(o.status)}">${esc(statusLabels[o.status] || o.status)}</span><span class="payment-badge payment-${paymentTone}">${esc(paymentLabel)}</span></div><button class="btn btn-outline-light btn-sm" id="order-detail-close">Đóng</button></div>
     <div class="table-responsive mt-3"><table class="table table-dark table-sm"><thead><tr><th>Sản phẩm</th><th>SKU</th><th>SL</th><th>Đơn giá</th><th>Tạm tính</th></tr></thead><tbody>${o.items.map((i) => `<tr><td>${esc(i.product_name_snapshot)} · ${esc(i.variant_name_snapshot)}</td><td>${esc(i.sku_snapshot)}</td><td>${i.quantity}</td><td>${money(i.unit_price_vnd)}</td><td>${money(i.line_total_vnd)}</td></tr>`).join('')}</tbody></table></div>
-    <div class="row g-3"><div class="col-md-6"><label class="form-label">Trạng thái đơn</label><select id="order-status" class="form-select" ${nextStatuses.length ? '' : 'disabled'}>${nextStatuses.map((s) => `<option value="${s}">${esc(statusLabels[s])}</option>`).join('')}</select><label class="form-label mt-2">Ghi chú trạng thái</label><input id="order-status-note" class="form-control" maxlength="300" ${nextStatuses.length ? '' : 'disabled'}><button id="order-status-save" class="btn btn-info mt-2" data-order-save="${esc(o.id)}" ${nextStatuses.length ? '' : 'disabled'}>Cập nhật trạng thái</button></div><div class="col-md-6"><strong>Lịch sử trạng thái</strong><ol class="status-timeline mt-2">${o.statusHistory.map((h) => `<li><span class="status-badge status-${esc(h.status)}">${esc(statusLabels[h.status] || h.status)}</span><div class="small">${dateTime(h.created_at)} · ${esc(h.changed_by || 'Hệ thống')}</div><div class="text-secondary small">${esc(h.note)}</div></li>`).join('')}</ol></div></div>
+    <div class="row g-3"><div class="col-md-6"><label class="form-label" for="order-status">Trạng thái đơn</label><select id="order-status" class="form-select" ${nextStatuses.length ? '' : 'disabled'}>${nextStatuses.map((s) => `<option value="${s}">${esc(statusLabels[s])}</option>`).join('')}</select><label class="form-label mt-2" for="order-status-note">Ghi chú hoặc lý do hủy</label><input id="order-status-note" class="form-control" maxlength="300" placeholder="Nếu hủy, ghi lý do như sản phẩm đã hết hàng" ${nextStatuses.length ? '' : 'disabled'}><button id="order-status-save" class="btn btn-info mt-2" data-order-save="${esc(o.id)}" ${nextStatuses.length ? '' : 'disabled'}>Cập nhật trạng thái</button></div><div class="col-md-6"><strong>Lịch sử trạng thái (mới nhất trước)</strong><div class="table-responsive mt-2"><table class="table table-dark table-sm align-middle"><thead><tr><th>Trạng thái</th><th>Ghi chú</th><th>Thời gian</th></tr></thead><tbody>${o.statusHistory.map((h) => `<tr><td><span class="status-badge status-${esc(h.status)}">${esc(statusLabels[h.status] || h.status)}</span><div class="small text-secondary">${esc(h.changed_by || 'Hệ thống')}</div></td><td>${esc(h.note || '—')}</td><td class="small text-nowrap">${dateTime(h.created_at)}</td></tr>`).join('')}</tbody></table></div></div></div>
     <div class="summary-line mt-3"><span>Tạm tính ${money(o.subtotal_vnd)} · giảm ${money(o.discount_vnd)} · điểm ${money(o.loyalty_redeemed_vnd)} · thuế ${money(o.tax_vnd)} · ship ${money(o.shipping_fee_vnd)}</span><strong>${money(o.total_vnd)}</strong></div>`;
   panel.querySelector('#order-detail-close').addEventListener('click', () => panel.classList.add('d-none'));
   panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -182,7 +212,7 @@ function failNotice(error) { show(error.message, true); }
 document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', async () => {
   document.querySelectorAll('[data-tab]').forEach((item) => item.classList.toggle('active', item === button));
   document.querySelectorAll('.admin-panel').forEach((item) => item.classList.toggle('d-none', item.id !== `panel-${button.dataset.tab}`));
-  const loaders = { dashboard: loadDashboard, products: loadProducts, users: loadUsers, orders: loadOrders, discounts: loadDiscounts };
+  const loaders = { dashboard: loadDashboard, products: async () => { await Promise.all([loadProducts(), loadCategoriesAdmin()]); }, users: loadUsers, orders: loadOrders, discounts: loadDiscounts };
   try { await loaders[button.dataset.tab](); } catch (error) { failNotice(error); }
 }));
 
@@ -244,6 +274,36 @@ document.querySelector('#product-form').addEventListener('submit', async (e) => 
     await request(id ? `/api/admin/products/${id}` : '/api/admin/products', id ? 'PATCH' : 'POST', body);
     f.classList.add('d-none'); show(id ? 'Đã cập nhật sản phẩm.' : 'Đã tạo sản phẩm.'); await loadProducts();
   } catch (error) { failNotice(error); }
+});
+
+document.querySelector('#category-form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const form = e.currentTarget; const id = form.elements.id.value;
+  try {
+    await request(id ? `/api/admin/categories/${id}` : '/api/admin/categories', id ? 'PATCH' : 'POST', {
+      name: form.elements.name.value, description: form.elements.description.value, parentId: form.elements.parentId.value || null
+    });
+    form.reset(); form.elements.id.value = ''; document.querySelector('#category-cancel').classList.add('d-none');
+    document.querySelector('#category-save').textContent = 'Lưu danh mục';
+    show(id ? 'Đã cập nhật danh mục.' : 'Đã tạo danh mục.'); await Promise.all([loadCategoriesAdmin(), loadOptions()]);
+  } catch (error) { failNotice(error); }
+});
+document.querySelector('#category-cancel').addEventListener('click', () => {
+  const form = document.querySelector('#category-form'); form.reset(); form.elements.id.value = '';
+  document.querySelector('#category-cancel').classList.add('d-none'); document.querySelector('#category-save').textContent = 'Lưu danh mục';
+});
+document.querySelector('#categories-table').addEventListener('click', async (event) => {
+  const editId = event.target.dataset.categoryEdit; const deleteId = event.target.dataset.categoryDelete;
+  if (editId) {
+    const category = currentCategories.find((item) => item.id === editId); if (!category) return;
+    const form = document.querySelector('#category-form'); form.elements.id.value = category.id;
+    form.elements.name.value = category.name; form.elements.description.value = category.description || '';
+    form.elements.parentId.value = category.parent_id || ''; document.querySelector('#category-save').textContent = 'Cập nhật danh mục';
+    document.querySelector('#category-cancel').classList.remove('d-none'); form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  if (deleteId && window.confirm('Xóa danh mục này?')) {
+    try { await request(`/api/admin/categories/${deleteId}`, 'DELETE'); show('Đã xóa danh mục.'); await Promise.all([loadCategoriesAdmin(), loadOptions()]); }
+    catch (error) { failNotice(error); }
+  }
 });
 
 document.querySelector('#user-search').addEventListener('submit', (e) => { e.preventDefault(); userQuery = new FormData(e.currentTarget).get('q'); userPage = 1; loadUsers().catch(failNotice); });

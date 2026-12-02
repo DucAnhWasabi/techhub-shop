@@ -5,6 +5,9 @@ const { isUuid } = require('../services/validation');
 const dashboard = async (_req, res) => res.json({ data: await admin.dashboard() });
 const analytics = async (req, res) => res.json({ data: await admin.analytics(req.query) });
 const categories = async (_req, res) => res.json({ data: await catalog.getCategories() });
+const createCategory = async (req, res) => res.status(201).json({ data: await admin.saveCategory(null, req.body) });
+const updateCategory = async (req, res) => res.json({ data: await admin.saveCategory(req.params.id, req.body) });
+const deleteCategory = async (req, res) => { await admin.deleteCategory(req.params.id); res.json({ message: 'Danh mục đã được xóa.' }); };
 const brands = async (_req, res) => res.json({ data: await catalog.getBrands() });
 const products = async (req, res) => res.json(await admin.listProducts(req.query));
 const createProduct = async (req, res) => res.status(201).json({ data: { id: await admin.saveProduct(null, req.body) } });
@@ -32,5 +35,5 @@ const updateOrderStatus = async (req, res) => {
 const discounts = async (req, res) => res.json(await admin.listDiscounts(req.query));
 const createDiscount = async (req, res) => res.status(201).json({ data: await admin.createDiscount(req.user.id, req.body) });
 
-module.exports = { analytics, brands, categories, createDiscount, createProduct, dashboard, deleteProduct,
-  discounts, order, orders, products, updateOrderStatus, updateProduct, updateUser, users };
+module.exports = { analytics, brands, categories, createCategory, createDiscount, createProduct, dashboard, deleteCategory, deleteProduct,
+  discounts, order, orders, products, updateCategory, updateOrderStatus, updateProduct, updateUser, users };
