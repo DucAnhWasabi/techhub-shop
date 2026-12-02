@@ -17,23 +17,37 @@ function card(product) {
 }
 
 async function populateOptions() {
-  const [categoriesResponse, brandsResponse] = await Promise.all([fetch('/api/categories'), fetch('/api/brands')]);
-  const categories = (await categoriesResponse.json()).data;
-  const brands = (await brandsResponse.json()).data;
-  const categorySelect = document.querySelector('#category');
-  const brandSelect = document.querySelector('#brand');
-  categorySelect.insertAdjacentHTML('beforeend', categories.map((item) => `<option value="${escapeHtml(item.slug)}">${escapeHtml(item.name)}</option>`).join(''));
-  brandSelect.insertAdjacentHTML('beforeend', brands.map((item) => `<option value="${escapeHtml(item.slug)}">${escapeHtml(item.name)}</option>`).join(''));
-  const urlCategory = paramsFromUrl.get('category') || categoryOnPath;
-  if (urlCategory) categorySelect.value = urlCategory;
-  if (paramsFromUrl.has('brand')) brandSelect.value = paramsFromUrl.get('brand');
-  for (const id of ['minPrice', 'maxPrice']) if (paramsFromUrl.has(id)) document.querySelector(`#${id}`).value = paramsFromUrl.get(id);
-  if (paramsFromUrl.get('inStock') === 'true') document.querySelector('#inStock').checked = true;
-  if (paramsFromUrl.has('sort')) document.querySelector('#sort').value = paramsFromUrl.get('sort');
-  if (paramsFromUrl.has('q')) document.querySelector('nav form input[name="q"]').value = paramsFromUrl.get('q');
-  const category = categories.find((item) => item.slug === urlCategory);
-  if (category) document.querySelector('#catalog-title').textContent = category.name;
-  if (paramsFromUrl.has('q')) document.querySelector('#catalog-title').textContent = `Tìm kiếm: “${paramsFromUrl.get('q')}”`;
+  try {
+    const [categoriesResponse, brandsResponse] = await Promise.all([fetch('/api/categories'), fetch('/api/brands')]);
+    if (!categoriesResponse.ok || !brandsResponse.ok) {
+      throw new Error('Không thể kết nối với API. Vui lòng đảm bảo Docker Compose đang chạy.');
+    }
+    const categoriesResult = await categoriesResponse.json();
+    const brandsResult = await brandsResponse.json();
+    const categories = categoriesResult.data || [];
+    const brands = brandsResult.data || [];
+    const categorySelect = document.querySelector('#category');
+    const brandSelect = document.querySelector('#brand');
+    categorySelect.insertAdjacentHTML('beforeend', categories.map((item) => `<option value="${escapeHtml(item.slug)}">${escapeHtml(item.name)}</option>`).join(''));
+    brandSelect.insertAdjacentHTML('beforeend', brands.map((item) => `<option value="${escapeHtml(item.slug)}">${escapeHtml(item.name)}</option>`).join(''));
+    const urlCategory = paramsFromUrl.get('category') || categoryOnPath;
+    if (urlCategory) categorySelect.value = urlCategory;
+    if (paramsFromUrl.has('brand')) brandSelect.value = paramsFromUrl.get('brand');
+    for (const id of ['minPrice', 'maxPrice']) if (paramsFromUrl.has(id)) document.querySelector(`#${id}`).value = paramsFromUrl.get(id);
+    if (paramsFromUrl.get('inStock') === 'true') document.querySelector('#inStock').checked = true;
+    if (paramsFromUrl.has('sort')) document.querySelector('#sort').value = paramsFromUrl.get('sort');
+    if (paramsFromUrl.has('q')) {
+      const searchInput = document.querySelector('nav form input[name="q"]');
+      if (searchInput) searchInput.value = paramsFromUrl.get('q');
+    }
+    const category = categories.find((item) => item.slug === urlCategory);
+    if (category) document.querySelector('#catalog-title').textContent = category.name;
+    if (paramsFromUrl.has('q')) document.querySelector('#catalog-title').textContent = `Tìm kiếm: "${paramsFromUrl.get('q')}"`;
+  } catch (error) {
+    console.error('Error loading options:', error);
+    showError(error);
+    throw error;
+  }
 }
 
 function currentParams() {
@@ -63,20 +77,31 @@ function renderPages(target, current, total) {
 }
 
 async function loadProducts() {
-  const query = currentParams();
-  const apiPath = query.has('q') ? '/api/products/search' : '/api/products';
-  const response = await fetch(`${apiPath}?${query}`);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Không tải được sản phẩm.');
-  productsTarget.innerHTML = result.data.length ? result.data.map(card).join('') : '<div class="col-12 empty-state">Không tìm thấy sản phẩm phù hợp.</div>';
-  document.querySelector('#result-count').textContent = `${result.total} sản phẩm`;
-  const first = result.total ? (result.page - 1) * result.limit + 1 : 0;
-  const last = Math.min(result.page * result.limit, result.total);
-  document.querySelector('#view-range').textContent = `${first}–${last} / ${result.total}`;
-  renderPages(document.querySelector('#pagination'), result.page, result.totalPages);
-  const visible = new URL(window.location.href);
-  visible.search = query.toString();
-  history.replaceState({}, '', visible);
+  try {
+    const query = currentParams();
+    const apiPath = query.has('q') ? '/api/products/search' : '/api/products';
+    const response = await fetch(`${apiPath}?${query}`);
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ error: 'Lỗi kết nối server' }));
+      throw new Error(errorData.error || 'Không tải được sản phẩm.');
+    }
+    const result = await response.json();
+    const data = result.data || [];
+    productsTarget.innerHTML = data.length ? data.map(card).join('') : '<div class="col-12 empty-state">Không tìm thấy sản phẩm phù hợp.</div>';
+    document.querySelector('#result-count').textContent = `${result.total || 0} sản phẩm`;
+    const first = result.total ? (result.page - 1) * result.limit + 1 : 0;
+    const last = Math.min(result.page * result.limit, result.total || 0);
+    document.querySelector('#view-range').textContent = `${first}–${last} / ${result.total || 0}`;
+    renderPages(document.querySelector('#pagination'), result.page || 1, result.totalPages || 1);
+    const visible = new URL(window.location.href);
+    visible.search = query.toString();
+    history.replaceState({}, '', visible);
+    // Hide error message if products loaded successfully
+    document.querySelector('#catalog-error').classList.add('d-none');
+  } catch (error) {
+    console.error('Error loading products:', error);
+    showError(error);
+  }
 }
 
 filtersForm.addEventListener('submit', (event) => {
@@ -112,6 +137,15 @@ document.querySelectorAll('[data-view]').forEach((button) => button.addEventList
 }));
 
 window.addEventListener('popstate', () => window.location.reload());
-function showError(error) { document.querySelector('#catalog-error').textContent = error.message; document.querySelector('#catalog-error').classList.remove('d-none'); }
+
+function showError(error) {
+  const errorEl = document.querySelector('#catalog-error');
+  if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+    errorEl.textContent = 'Không thể kết nối với server. Vui lòng khởi động Docker Compose bằng lệnh: docker compose up -d';
+  } else {
+    errorEl.textContent = error.message;
+  }
+  errorEl.classList.remove('d-none');
+}
 
 populateOptions().then(loadProducts).catch(showError);
