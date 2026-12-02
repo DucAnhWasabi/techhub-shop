@@ -33,7 +33,7 @@ async function readItems(client, cartId, lock = false) {
   return rows;
 }
 
-async function getDiscount(client, code, lock = false) {
+async function getDiscount(client, code, userId, lock = false) {
   if (!code) return null;
   const normalized = normalizeCouponCode(code);
   const result = await client.query(
@@ -43,6 +43,18 @@ async function getDiscount(client, code, lock = false) {
   if (!result.rowCount || !result.rows[0].is_active) throw Object.assign(new Error('Mã giảm giá không tồn tại hoặc đã bị tắt.'), { status: 400 });
   const discount = result.rows[0];
   if (discount.used_count >= discount.max_uses) throw Object.assign(new Error('Mã giảm giá đã hết lượt sử dụng.'), { status: 409 });
+  
+  // Check if user already used this discount
+  if (userId) {
+    const userUsage = await client.query(
+      'SELECT id FROM discount_redemptions WHERE discount_id=$1 AND user_id=$2 LIMIT 1',
+      [discount.id, userId]
+    );
+    if (userUsage.rowCount > 0) {
+      throw Object.assign(new Error('Bạn đã sử dụng mã giảm giá này rồi.'), { status: 409 });
+    }
+  }
+  
   return discount;
 }
 
@@ -59,7 +71,7 @@ async function quote(req, res, input = {}) {
   try {
     const items = await readItems(client, cartId);
     const subtotal = items.reduce((sum, item) => sum + item.line_total_vnd, 0);
-    const discount = await getDiscount(client, normalizeCouponCode(input.discountCode || ''), false);
+    const discount = await getDiscount(client, normalizeCouponCode(input.discountCode || ''), req.user?.id, false);
     const discountVnd = discountAmount(discount, subtotal);
     const pointsRequested = Number(input.pointsToRedeem || 0);
     if (!Number.isSafeInteger(pointsRequested) || pointsRequested < 0) {
@@ -130,13 +142,8 @@ async function placeOrder(req, res, input = {}) {
     await client.query('SELECT id FROM carts WHERE id=$1 FOR UPDATE', [cartId]);
     const items = await readItems(client, cartId, true);
     const subtotal = items.reduce((sum, item) => sum + item.line_total_vnd, 0);
-    const discount = await getDiscount(client, normalizeCouponCode(input.discountCode || ''), true);
-    const discountVnd = discountAmount(discount, subtotal);
-    const pointsRequested = Number(input.pointsToRedeem || 0);
-    if (!Number.isSafeInteger(pointsRequested) || pointsRequested < 0) {
-      throw Object.assign(new Error('Số điểm sử dụng phải là số nguyên không âm.'), { status: 400 });
-    }
-
+    
+    // Get user info first to check discount usage
     let email;
     let fullName;
     let customer;
@@ -149,6 +156,15 @@ async function placeOrder(req, res, input = {}) {
       email = input.email;
       fullName = input.fullName;
     }
+    
+    // Validate discount with user check
+    const discount = await getDiscount(client, normalizeCouponCode(input.discountCode || ''), customer?.id, true);
+    const discountVnd = discountAmount(discount, subtotal);
+    const pointsRequested = Number(input.pointsToRedeem || 0);
+    if (!Number.isSafeInteger(pointsRequested) || pointsRequested < 0) {
+      throw Object.assign(new Error('Số điểm sử dụng phải là số nguyên không âm.'), { status: 400 });
+    }
+
     if (pointsRequested > availablePoints) throw Object.assign(new Error(`Bạn hiện có ${availablePoints} điểm.`), { status: 400 });
     const shippingAddress = await resolveShippingAddress(client, req, input, fullName || '');
     if (!req.user) {
@@ -160,6 +176,17 @@ async function placeOrder(req, res, input = {}) {
         address: [shippingAddress.line1,shippingAddress.line2,shippingAddress.ward,shippingAddress.district,shippingAddress.province,shippingAddress.postalCode].filter(Boolean).join(', '),
         addressDetails: shippingAddress
       });
+      
+      // Re-check discount for guest user (now we have customer.id)
+      if (discount) {
+        const guestUsage = await client.query(
+          'SELECT id FROM discount_redemptions WHERE discount_id=$1 AND user_id=$2 LIMIT 1',
+          [discount.id, customer.id]
+        );
+        if (guestUsage.rowCount > 0) {
+          throw Object.assign(new Error('Mã giảm giá này đã được sử dụng với email của bạn.'), { status: 409 });
+        }
+      }
     }
     const totals = calculateTotals(subtotal, discountVnd, pointsRequested);
     const pointsRedeemed = Math.floor(totals.loyaltyRedeemedVnd / 1000);

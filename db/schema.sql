@@ -107,7 +107,8 @@ CREATE TABLE IF NOT EXISTS order_status_history (
 CREATE TABLE IF NOT EXISTS discount_redemptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(), discount_id UUID NOT NULL REFERENCES discounts(id),
   order_id UUID NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE, user_id UUID NOT NULL REFERENCES users(id),
-  discount_vnd BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  discount_vnd BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(discount_id, user_id)
 );
 CREATE TABLE IF NOT EXISTS loyalty_points (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES users(id), order_id UUID REFERENCES orders(id) ON DELETE SET NULL,

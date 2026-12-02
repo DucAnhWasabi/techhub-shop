@@ -24,6 +24,23 @@ async function migrate() {
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid';
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_reference TEXT;
   `);
+  
+  // Migration: Add unique constraint to prevent one user from using same discount code multiple times
+  try {
+    await db.query(`
+      ALTER TABLE discount_redemptions 
+      ADD CONSTRAINT discount_redemptions_discount_user_unique 
+      UNIQUE (discount_id, user_id);
+    `);
+    console.log('Added constraint: one discount per user');
+  } catch (error) {
+    if (error.code === '42P07' || error.message.includes('already exists')) {
+      console.log('Constraint already exists, skipping...');
+    } else {
+      throw error;
+    }
+  }
+  
   console.log('Migration hoàn tất.');
   await db.end();
 }
