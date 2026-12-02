@@ -60,7 +60,7 @@ app.get('/api/auth/providers', (_req, res) => res.json({
 }));
 // Chỉ trả về vai trò cần thiết để frontend hiển thị thanh điều hướng phù hợp.
 app.get('/api/auth/session', (req, res) => res.json({
-  data: req.user ? { role: req.user.role } : null
+  data: req.user && !req.user.is_banned ? { role: req.user.role } : null
 }));
 app.use('/api', csrfProtection);
 app.use('/api/auth', authRoutes);

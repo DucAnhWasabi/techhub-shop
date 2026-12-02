@@ -65,7 +65,11 @@ function oauthCallback(provider) {
   return (req, res, next) => {
     if (!passport._strategy(provider)) return res.redirect('/login?error=oauth-unavailable');
     passport.authenticate(provider, { failureRedirect: '/login?error=oauth-failed' }, async (error, user) => {
-      if (error) return next(error);
+      if (error) {
+        if (error.code === 'ACCOUNT_BANNED') return res.redirect('/login?error=account-banned');
+        console.error('OAuth callback failed:', error);
+        return res.redirect('/login?error=oauth-failed');
+      }
       if (!user) return res.redirect('/login?error=oauth-failed');
       try {
         if (user.needs_password_setup) {

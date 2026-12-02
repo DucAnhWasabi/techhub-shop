@@ -37,10 +37,14 @@ body { background: #0c111b; color: var(--ink); font-family: Inter, ui-sans-serif
 .admin-stat::after { content: ""; position: absolute; inset: auto -1rem -2.5rem auto; width: 5.5rem; height: 5.5rem; border: 1px solid #3dd6c633; border-radius: 50%; }
 .admin-panel > .d-flex h2 { letter-spacing: -.02em; }
 #panel-dashboard canvas { max-width: 100%; }
+.analytics-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.admin-chart-card { min-width: 0; padding: .85rem; background: #101827; border: 1px solid #293446; border-radius: .75rem; }
+.admin-chart-card h4 { margin: 0 0 .55rem; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.admin-chart-card canvas { display: block; width: 100% !important; height: 205px !important; }
 #panel-dashboard .admin-card h3 { color: var(--ink); }
 #order-detail-panel { scroll-margin-top: 1rem; }
 #order-detail-panel .table-responsive { border: 1px solid #293446; border-radius: .7rem; }
 #order-detail-panel .table > :not(caption) > * > * { border-color: #293446; }
 #category-form { height: 100%; }
 #categories-table td, #orders-table td, #products-table td { vertical-align: middle; }
-@media (max-width: 767.98px) { #panel-dashboard .d-flex.gap-2 { flex-wrap: wrap; } #analytics-period { min-width: 8rem; } #order-detail-panel .row { --bs-gutter-y: 1.25rem; } }
+@media (max-width: 767.98px) { .analytics-chart-grid { grid-template-columns: minmax(0, 1fr); } #panel-dashboard .d-flex.gap-2 { flex-wrap: wrap; } #analytics-period { min-width: 8rem; } #order-detail-panel .row { --bs-gutter-y: 1.25rem; } }

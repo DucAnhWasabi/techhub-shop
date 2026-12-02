@@ -28,7 +28,7 @@ async function findOrCreateOAuthUser(provider, profile) {
        WHERE oa.provider=$1 AND oa.provider_user_id=$2 FOR UPDATE`, [provider, providerId]
     );
     if (linked.rowCount) {
-      if (linked.rows[0].is_banned) throw new Error('Tài khoản đã bị khóa.');
+      if (linked.rows[0].is_banned) throw Object.assign(new Error('Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'), { status: 403, code: 'ACCOUNT_BANNED' });
       await client.query('COMMIT');
       return linked.rows[0];
     }
@@ -40,7 +40,7 @@ async function findOrCreateOAuthUser(provider, profile) {
                 (password_hash IS NULL) AS needs_password_setup`, [email, displayName]
     );
     const user = account.rows[0];
-    if (user.is_banned) throw new Error('Tài khoản đã bị khóa.');
+    if (user.is_banned) throw Object.assign(new Error('Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'), { status: 403, code: 'ACCOUNT_BANNED' });
     if (user.role !== 'customer') throw new Error('Đăng nhập mạng xã hội chỉ dành cho customer.');
     await client.query(
       `INSERT INTO oauth_accounts(user_id,provider,provider_user_id) VALUES($1,$2,$3)
@@ -52,7 +52,7 @@ async function findOrCreateOAuthUser(provider, profile) {
        FROM oauth_accounts oa JOIN users u ON u.id=oa.user_id
        WHERE oa.provider=$1 AND oa.provider_user_id=$2`, [provider, providerId]
     );
-    if (confirm.rows[0].is_banned) throw new Error('Tài khoản đã bị khóa.');
+    if (confirm.rows[0].is_banned) throw Object.assign(new Error('Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'), { status: 403, code: 'ACCOUNT_BANNED' });
     await client.query('COMMIT');
     return confirm.rows[0];
   } catch (error) { await client.query('ROLLBACK'); throw error; }

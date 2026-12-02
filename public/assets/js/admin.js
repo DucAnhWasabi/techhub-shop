@@ -9,8 +9,7 @@ let currentProducts = [];
 let currentUsers = [];
 let currentCategories = [];
 let dashboardChart;
-let analyticsChart;
-let productAnalyticsChart;
+const analyticsCharts = {};
 let productPage = 1;
 let userPage = 1;
 let orderPage = 1;
@@ -79,35 +78,34 @@ async function loadAnalytics() {
     ['Loại danh mục', Number(cur.product_types || 0).toLocaleString('vi-VN')]
   ].map(([label,value]) => `<div class="col"><div class="admin-mini-stat"><small>${esc(label)}</small><strong>${esc(value)}</strong></div></div>`).join('');
   document.querySelector('#analytics-compare').textContent = `So sánh kỳ trước (${data.start} – ${data.end}): ${prev.orders} đơn · doanh thu ${money(prev.revenue)} · lợi nhuận gộp ${money(prev.profit)} · ${Number(prev.quantity_sold || 0).toLocaleString('vi-VN')} sản phẩm · ${Number(prev.products_sold || 0).toLocaleString('vi-VN')} mẫu · ${Number(prev.product_types || 0).toLocaleString('vi-VN')} danh mục.`;
-  analyticsChart?.destroy();
-  analyticsChart = new Chart(document.querySelector('#analytics-chart'), {
-    type: 'line', data: { labels: data.series.map((x) => x.bucket), datasets: [
-      { label: 'Doanh thu', data: data.series.map((x) => x.revenue), borderColor: '#3dd6c6', backgroundColor: '#3dd6c633', yAxisID: 'money', tension: .25 },
-      { label: 'Lợi nhuận gộp', data: data.series.map((x) => x.profit), borderColor: '#ffd166', backgroundColor: '#ffd16633', yAxisID: 'money', tension: .25 },
-      { label: 'Đơn hàng', data: data.series.map((x) => x.orders), borderColor: '#78baff', backgroundColor: '#78baff33', yAxisID: 'orders', tension: .25 },
-      { label: 'Doanh thu kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].revenue : null), borderColor: '#a1eee5', borderDash: [6,4], yAxisID: 'money', tension: .25 },
-      { label: 'Lợi nhuận kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].profit : null), borderColor: '#ffe5a3', borderDash: [6,4], yAxisID: 'money', tension: .25 },
-      { label: 'Đơn kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].orders : null), borderColor: '#b8d8ff', borderDash: [6,4], yAxisID: 'orders', tension: .25 }
-    ] }, options: { responsive: true, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: '#e8edf5' } } }, scales: {
-      x: { ticks: { color: '#a2adc0' }, grid: { color: '#293446' } }, money: { position: 'left', ticks: { color: '#a2adc0', callback: (v) => `${Number(v).toLocaleString('en-US')}đ` }, grid: { color: '#293446' } },
-      orders: { position: 'right', ticks: { color: '#a2adc0', precision: 0 }, grid: { drawOnChartArea: false } }
-    } }
-  });
-  productAnalyticsChart?.destroy();
-  productAnalyticsChart = new Chart(document.querySelector('#product-analytics-chart'), {
-    type: 'bar', data: { labels: data.series.map((x) => x.bucket), datasets: [
-      { label: 'Đơn vị bán ra', data: data.series.map((x) => x.quantity_sold), backgroundColor: '#78baff88', borderColor: '#78baff', borderWidth: 1, yAxisID: 'units' },
-      { label: 'Mẫu sản phẩm', data: data.series.map((x) => x.products_sold), type: 'line', borderColor: '#3dd6c6', yAxisID: 'types', tension: .25 },
-      { label: 'Danh mục có sản phẩm bán', data: data.series.map((x) => x.product_types), type: 'line', borderColor: '#ffd166', yAxisID: 'types', tension: .25 },
-      { label: 'Đơn vị kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].quantity_sold : null), type: 'line', borderColor: '#b8d8ff', borderDash: [6,4], yAxisID: 'units', tension: .25 },
-      { label: 'Mẫu sản phẩm kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].products_sold : null), type: 'line', borderColor: '#a1eee5', borderDash: [3,3], yAxisID: 'types', tension: .25 },
-      { label: 'Danh mục kỳ trước', data: data.series.map((_, i) => data.comparisonSeries[i] ? data.comparisonSeries[i].product_types : null), type: 'line', borderColor: '#ffe5a3', borderDash: [3,3], yAxisID: 'types', tension: .25 }
-    ] }, options: { responsive: true, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: '#e8edf5' } } }, scales: {
-      x: { ticks: { color: '#a2adc0' }, grid: { color: '#293446' } },
-      units: { position: 'left', ticks: { color: '#a2adc0', precision: 0 }, grid: { color: '#293446' } },
-      types: { position: 'right', ticks: { color: '#a2adc0', precision: 0 }, grid: { drawOnChartArea: false } }
-    } }
-  });
+  const labels = data.series.map((x) => x.bucket);
+  const makeChart = (id, datasets, format = 'number') => {
+    analyticsCharts[id]?.destroy();
+    analyticsCharts[id] = new Chart(document.querySelector(`#${id}`), {
+      type: 'line', data: { labels, datasets: datasets.map((dataset) => ({
+        ...dataset, fill: false, tension: .25, pointRadius: 2, pointHoverRadius: 4,
+        borderWidth: dataset.borderDash ? 1.5 : 2.5
+      })) },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', usePointStyle: true, boxWidth: 8, padding: 12 } } },
+        scales: {
+          x: { ticks: { color: '#9aa9be', maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false } },
+          y: { beginAtZero: true, ticks: { color: '#9aa9be', callback: (value) => format === 'money' ? `${Number(value).toLocaleString('vi-VN')} đ` : value }, grid: { color: '#263449' } }
+        }
+      }
+    });
+  };
+  const currentLine = (key, label, color) => ({ label, data: data.series.map((row) => Number(row[key] || 0)), borderColor: color });
+  const previousLine = (key, label, color) => ({ label, data: data.comparisonSeries.map((row) => Number(row[key] || 0)), borderColor: color, borderDash: [6, 4] });
+  makeChart('revenue-chart', [currentLine('revenue', 'Kỳ hiện tại', '#3dd6c6'), previousLine('revenue', 'Kỳ trước', '#8ca4b8')], 'money');
+  makeChart('profit-chart', [currentLine('profit', 'Kỳ hiện tại', '#ffd166'), previousLine('profit', 'Kỳ trước', '#b8a779')], 'money');
+  makeChart('quantity-chart', [currentLine('quantity_sold', 'Kỳ hiện tại', '#78baff'), previousLine('quantity_sold', 'Kỳ trước', '#8ca4b8')]);
+  makeChart('product-types-chart', [
+    currentLine('products_sold', 'Mẫu sản phẩm, kỳ hiện tại', '#3dd6c6'),
+    previousLine('products_sold', 'Mẫu sản phẩm, kỳ trước', '#78a99f'),
+    currentLine('product_types', 'Danh mục, kỳ hiện tại', '#ffd166'),
+    previousLine('product_types', 'Danh mục, kỳ trước', '#b8a779')
+  ]);
 }
 
 async function loadOptions() {

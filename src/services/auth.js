@@ -10,7 +10,10 @@ async function authenticate(email, password) {
   const { rows } = await db.query(
     'SELECT id,email,full_name,password_hash,role,is_banned,loyalty_balance FROM users WHERE email=$1', [normalized]
   );
-  if (!rows.length || rows[0].is_banned || !rows[0].password_hash) return null;
+  if (!rows.length || !rows[0].password_hash) return null;
+  if (rows[0].is_banned) {
+    throw Object.assign(new Error('Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'), { status: 403, code: 'ACCOUNT_BANNED' });
+  }
   if (!await bcrypt.compare(password, rows[0].password_hash)) return null;
   const { password_hash, ...user } = rows[0];
   return user;

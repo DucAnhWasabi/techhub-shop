@@ -79,7 +79,10 @@ async function analytics(query) {
   const duration = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000;
   const previousStart = new Date(Date.parse(`${start}T00:00:00Z`) - duration * 86400000).toISOString().slice(0, 10);
   const previousEnd = start;
-  const seriesSql = `WITH order_profit AS (SELECT oi.order_id,
+  const seriesSql = `WITH buckets AS (
+        SELECT date_trunc($1,tick.bucket_start)::date AS bucket
+        FROM generate_series($2::date::timestamp,($3::date - 1)::timestamp,('1 ' || $1)::interval) AS tick(bucket_start)
+      ), order_profit AS (SELECT oi.order_id,
         (SUM(oi.line_total_vnd)-o.discount_vnd-o.loyalty_redeemed_vnd-SUM(oi.unit_cost_vnd*oi.quantity))::bigint AS profit
         FROM order_items oi JOIN orders o ON o.id=oi.order_id GROUP BY oi.order_id,o.discount_vnd,o.loyalty_redeemed_vnd)
       , order_totals AS (
@@ -96,9 +99,10 @@ async function analytics(query) {
         WHERE o.status<>'cancelled' AND o.created_at >= $2::date AND o.created_at < $3::date
         GROUP BY 1
       )
-      SELECT ot.bucket,ot.orders,ot.revenue,ot.profit,COALESCE(pt.quantity_sold,0)::int AS quantity_sold,
+      SELECT buckets.bucket,COALESCE(ot.orders,0)::int AS orders,COALESCE(ot.revenue,0)::bigint AS revenue,
+        COALESCE(ot.profit,0)::bigint AS profit,COALESCE(pt.quantity_sold,0)::int AS quantity_sold,
         COALESCE(pt.products_sold,0)::int AS products_sold,COALESCE(pt.product_types,0)::int AS product_types
-      FROM order_totals ot LEFT JOIN product_totals pt USING(bucket) ORDER BY ot.bucket`;
+      FROM buckets LEFT JOIN order_totals ot USING(bucket) LEFT JOIN product_totals pt USING(bucket) ORDER BY buckets.bucket`;
   const [series, totals, previousSeries] = await Promise.all([
     db.query(seriesSql, [bucket, start, end]),
     db.query(`WITH order_profit AS (SELECT oi.order_id,
@@ -300,7 +304,7 @@ async function getOrder(id) {
       LEFT JOIN users u ON u.id=h.changed_by_user_id WHERE h.order_id=$1
       AND NOT (h.status='confirmed' AND h.changed_by_user_id IS NULL AND h.note ILIKE '%VNPay sandbox payment successful%')
       UNION ALL
-      SELECT 'cancelled','VNPay payment was not completed.',NULL::text,o.updated_at FROM orders o
+      SELECT 'cancelled','VNPay payment was not completed.',o.updated_at,NULL::text FROM orders o
       WHERE o.id=$1 AND o.payment_method='vnpay' AND o.payment_status IN ('failed','cancelled')
         AND NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id=o.id AND h.status='cancelled')
       ORDER BY created_at DESC`, [id])

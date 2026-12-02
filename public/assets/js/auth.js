@@ -23,6 +23,13 @@ function show(message, isError = false) {
   notice.className = `alert ${isError ? 'alert-danger' : 'alert-success'}`;
 }
 
+if (page === 'login') {
+  const error = new URLSearchParams(window.location.search).get('error');
+  if (error === 'account-banned') show('Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.', true);
+  else if (error === 'oauth-failed') show('Đăng nhập qua mạng xã hội chưa thành công. Vui lòng thử lại.', true);
+  else if (error === 'oauth-unavailable') show('Đăng nhập qua mạng xã hội chưa được cấu hình.', true);
+}
+
 const form = document.querySelector('form');
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
