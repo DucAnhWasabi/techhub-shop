@@ -72,12 +72,14 @@ async function loadAnalytics() {
   const { data } = await request(`/api/admin/analytics?${analyticsParams()}`);
   const cur = data.current; const prev = data.previous;
   document.querySelector('#analytics-cards').innerHTML = [
-    ['Đơn hàng', cur.orders], ['Doanh thu', money(cur.revenue)], ['Lợi nhuận gộp', money(cur.profit)],
+    ['Đơn hàng', cur.orders], 
+    ['Doanh thu', money(cur.revenue)], 
+    ['Lợi nhuận gộp', money(cur.profit)],
     ['Sản phẩm đã bán', Number(cur.quantity_sold || 0).toLocaleString('vi-VN')],
-    ['Mẫu sản phẩm', Number(cur.products_sold || 0).toLocaleString('vi-VN')],
+    ['Mẫu SP khác nhau', Number(cur.products_sold || 0).toLocaleString('vi-VN')],
     ['Loại danh mục', Number(cur.product_types || 0).toLocaleString('vi-VN')]
   ].map(([label,value]) => `<div class="col"><div class="admin-mini-stat"><small>${esc(label)}</small><strong>${esc(value)}</strong></div></div>`).join('');
-  document.querySelector('#analytics-compare').textContent = `So sánh kỳ trước (${data.start} – ${data.end}): ${prev.orders} đơn · doanh thu ${money(prev.revenue)} · lợi nhuận gộp ${money(prev.profit)} · ${Number(prev.quantity_sold || 0).toLocaleString('vi-VN')} sản phẩm · ${Number(prev.products_sold || 0).toLocaleString('vi-VN')} mẫu · ${Number(prev.product_types || 0).toLocaleString('vi-VN')} danh mục.`;
+  document.querySelector('#analytics-compare').textContent = `So sánh kỳ trước (${prev.start || data.start} – ${prev.end || data.end}): ${prev.orders} đơn · doanh thu ${money(prev.revenue)} · lợi nhuận gộp ${money(prev.profit)} · ${Number(prev.quantity_sold || 0).toLocaleString('vi-VN')} SP bán · ${Number(prev.products_sold || 0).toLocaleString('vi-VN')} mẫu · ${Number(prev.product_types || 0).toLocaleString('vi-VN')} loại.`;
   const labels = data.series.map((x) => x.bucket);
   const makeChart = (id, datasets, format = 'number') => {
     analyticsCharts[id]?.destroy();
@@ -101,10 +103,10 @@ async function loadAnalytics() {
   makeChart('profit-chart', [currentLine('profit', 'Kỳ hiện tại', '#ffd166'), previousLine('profit', 'Kỳ trước', '#b8a779')], 'money');
   makeChart('quantity-chart', [currentLine('quantity_sold', 'Kỳ hiện tại', '#78baff'), previousLine('quantity_sold', 'Kỳ trước', '#8ca4b8')]);
   makeChart('product-types-chart', [
-    currentLine('products_sold', 'Mẫu sản phẩm, kỳ hiện tại', '#3dd6c6'),
-    previousLine('products_sold', 'Mẫu sản phẩm, kỳ trước', '#78a99f'),
-    currentLine('product_types', 'Danh mục, kỳ hiện tại', '#ffd166'),
-    previousLine('product_types', 'Danh mục, kỳ trước', '#b8a779')
+    currentLine('products_sold', 'Số mẫu SP, kỳ hiện tại', '#3dd6c6'),
+    previousLine('products_sold', 'Số mẫu SP, kỳ trước', '#78a99f'),
+    currentLine('product_types', 'Số loại danh mục, kỳ hiện tại', '#ffd166'),
+    previousLine('product_types', 'Số loại danh mục, kỳ trước', '#b8a779')
   ]);
 }
 
