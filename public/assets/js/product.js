@@ -43,10 +43,10 @@ function renderReviews(data) {
   const container = document.querySelector('#reviews');
   const reviews = Array.isArray(data.data) ? data.data : [];
   const markup = reviews.length ? reviews.map((review) => `
-    <article class="review-card"><div class="d-flex justify-content-between gap-2"><strong>${escapeHtml(review.author_name)}</strong>
+    <article class="review-card ${review.type === 'rating' ? 'rating-card' : ''}"><div class="review-card-head"><div><strong>${escapeHtml(review.author_name)}</strong>${review.type === 'rating' ? `<span class="review-stars" aria-label="${Number(review.stars)} trên 5 sao">${'★'.repeat(Number(review.stars))}${'☆'.repeat(5 - Number(review.stars))}</span>` : '<span class="review-kind">Bình luận</span>'}</div>
       <time class="small text-secondary" datetime="${escapeHtml(review.created_at)}">${new Date(review.created_at).toLocaleString('vi-VN')}</time></div>
-      <p class="mb-0 mt-2 review-body">${escapeHtml(review.body)}</p></article>`).join('')
-    : '<div class="text-secondary">Chưa có bình luận. Hãy là người đầu tiên chia sẻ nhận xét.</div>';
+      ${review.type === 'comment' ? `<p class="mb-0 mt-2 review-body">${escapeHtml(review.body)}</p>` : '<p class="mb-0 mt-2 text-secondary">Đã gửi đánh giá sao</p>'}</article>`).join('')
+    : '<div class="review-empty"><strong>Chưa có đánh giá hoặc bình luận</strong><span>Hãy chia sẻ trải nghiệm đầu tiên về sản phẩm này.</span></div>';
   container.innerHTML = markup;
   const pages = Array.from({ length: data.totalPages }, (_, index) => index + 1);
   document.querySelector('#review-pagination').innerHTML = pages.map((page) =>
@@ -82,6 +82,21 @@ async function post(path, body) {
   return result;
 }
 
+function setStarRating(value) {
+  const stars = Number(value) || 5;
+  document.querySelector('#stars').value = stars;
+  document.querySelectorAll('.star-choice').forEach((button) => {
+    const selected = Number(button.dataset.stars) <= stars;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(Number(button.dataset.stars) === stars));
+  });
+}
+
+document.querySelector('#star-picker').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-stars]');
+  if (button) setStarRating(button.dataset.stars);
+});
+
 async function start() {
   const response = await fetch(`/api/products/${encodeURIComponent(slug)}`);
   const result = await response.json();
@@ -101,10 +116,13 @@ async function start() {
     document.querySelectorAll('.thumb-button').forEach((item) => item.classList.toggle('active', item === button));
   });
   document.querySelector('#rating-summary').textContent = `${Number(product.average_rating).toFixed(1)} ★ · ${Number(product.rating_count)} đánh giá`;
-  document.querySelector('#stars').value = product.my_rating || '5';
+  setStarRating(product.my_rating || 5);
   await loadReviews();
-  const cartSummary = await fetch('/api/cart').then((result) => result.json());
-  document.querySelector('#cart-count').textContent = cartSummary.data.items.reduce((sum, item) => sum + item.quantity, 0);
+  const cartResponse = await fetch('/api/cart');
+  if (cartResponse.ok) {
+    const cartSummary = await cartResponse.json();
+    document.querySelector('#cart-count').textContent = cartSummary.data.items.reduce((sum, item) => sum + item.quantity, 0);
+  }
   const profileResponse = await fetch('/api/me');
   if (profileResponse.ok) {
     const profile = (await profileResponse.json()).data;
@@ -117,13 +135,13 @@ async function start() {
         : 'Bạn có thể đánh giá ngay, không cần đã mua hàng.';
     }
   }
-  const socket = io({ path: '/socket.io', transports: ['websocket'] });
   if (typeof io === 'function') {
     const socket = io({ path: '/socket.io', transports: ['websocket'] });
     socket.on('connect', () => socket.emit('product:join', product.id));
     socket.on('product:review:new', () => loadReviews(reviewPage).catch((error) => showNotice(error.message, true)));
     socket.on('product:rating:updated', (rating) => {
       document.querySelector('#rating-summary').textContent = `${Number(rating.average_rating).toFixed(1)} ★ · ${Number(rating.rating_count)} đánh giá`;
+      loadReviews(reviewPage).catch((error) => showNotice(error.message, true));
     });
   }
 }
@@ -169,6 +187,7 @@ document.querySelector('#rating-form').addEventListener('submit', async (event) 
     const rating = result.data;
     document.querySelector('#rating-summary').textContent = `${Number(rating.average_rating).toFixed(1)} ★ · ${Number(rating.rating_count)} đánh giá`;
     document.querySelector('#rating-hint').textContent = `Bạn đã đánh giá ${rating.myRating} sao.`;
+    await loadReviews(reviewPage);
     showNotice('Đã lưu đánh giá sao.');
   } catch (error) { showNotice(`${error.message}${error.message.includes('đăng nhập') ? ' Mở trang đăng nhập.' : ''}`, true); }
 });
