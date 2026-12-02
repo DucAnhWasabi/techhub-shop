@@ -103,7 +103,8 @@ async function start() {
   if (!response.ok) throw new Error(result.error || 'Không tìm thấy sản phẩm.');
   product = result.data;
   document.title = `${product.name} — TechHub`;
-  document.querySelector('#crumb-category').textContent = product.category;
+  const crumbCategory = document.querySelector('#crumb-category');
+  if (crumbCategory) crumbCategory.textContent = product.category;
   target.innerHTML = productMarkup(product);
   updateSelectedVariant();
   document.querySelector('#variants').addEventListener('change', updateSelectedVariant);
@@ -115,26 +116,36 @@ async function start() {
     main.src = image.image_url; main.alt = image.alt_text || product.name;
     document.querySelectorAll('.thumb-button').forEach((item) => item.classList.toggle('active', item === button));
   });
-  document.querySelector('#rating-summary').textContent = `${Number(product.average_rating).toFixed(1)} ★ · ${Number(product.rating_count)} đánh giá`;
+  const ratingSummary = document.querySelector('#rating-summary');
+  if (ratingSummary) ratingSummary.textContent = `${Number(product.average_rating).toFixed(1)} ★ · ${Number(product.rating_count)} đánh giá`;
   setStarRating(product.my_rating || 5);
   await loadReviews();
   const cartResponse = await fetch('/api/cart');
   if (cartResponse.ok) {
     const cartSummary = await cartResponse.json();
-    document.querySelector('#cart-count').textContent = cartSummary.data.items.reduce((sum, item) => sum + item.quantity, 0);
+    const cartBadge = document.querySelector('[data-nav-cart-count]');
+    if (cartBadge) {
+      cartBadge.textContent = cartSummary.data.items.reduce((sum, item) => sum + item.quantity, 0);
+    }
   }
   const profileResponse = await fetch('/api/me');
-  document.querySelector('#rating-form').classList.add('d-none');
+  const ratingForm = document.querySelector('#rating-form');
+  if (ratingForm) ratingForm.classList.add('d-none');
   if (profileResponse.ok) {
     const profile = (await profileResponse.json()).data;
     canRate = profile.role === 'customer';
     if (canRate) {
-      document.querySelector('#rating-form').classList.remove('d-none');
-      document.querySelector('#review-name-wrap').classList.add('d-none');
-      document.querySelector('#review-name').required = false;
-      document.querySelector('#rating-hint').textContent = product.my_rating
-        ? `Bạn đã đánh giá ${product.my_rating} sao. Gửi lại để cập nhật đánh giá.`
-        : 'Bạn có thể đánh giá ngay, không cần đã mua hàng.';
+      const reviewNameWrap = document.querySelector('#review-name-wrap');
+      const reviewName = document.querySelector('#review-name');
+      const ratingHint = document.querySelector('#rating-hint');
+      if (ratingForm) ratingForm.classList.remove('d-none');
+      if (reviewNameWrap) reviewNameWrap.classList.add('d-none');
+      if (reviewName) reviewName.required = false;
+      if (ratingHint) {
+        ratingHint.textContent = product.my_rating
+          ? `Bạn đã đánh giá ${product.my_rating} sao. Gửi lại để cập nhật đánh giá.`
+          : 'Bạn có thể đánh giá ngay, không cần đã mua hàng.';
+      }
     }
   }
   if (typeof io === 'function') {
@@ -142,7 +153,8 @@ async function start() {
     socket.on('connect', () => socket.emit('product:join', product.id));
     socket.on('product:review:new', () => loadReviews(reviewPage).catch((error) => showNotice(error.message, true)));
     socket.on('product:rating:updated', (rating) => {
-      document.querySelector('#rating-summary').textContent = `${Number(rating.average_rating).toFixed(1)} ★ · ${Number(rating.rating_count)} đánh giá`;
+      const ratingSummary = document.querySelector('#rating-summary');
+      if (ratingSummary) ratingSummary.textContent = `${Number(rating.average_rating).toFixed(1)} ★ · ${Number(rating.rating_count)} đánh giá`;
     });
   }
 }
@@ -161,12 +173,19 @@ document.querySelector('#product-detail').addEventListener('click', async (event
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Không thể thêm sản phẩm vào giỏ.');
-    document.querySelector('#cart-count').textContent = result.data.items.reduce((sum, item) => sum + item.quantity, 0);
-    noticeBox.textContent = 'Đã thêm sản phẩm vào giỏ hàng.';
-    noticeBox.className = 'alert alert-success mt-3';
+    const cartBadge = document.querySelector('[data-nav-cart-count]');
+    if (cartBadge) {
+      cartBadge.textContent = result.data.items.reduce((sum, item) => sum + item.quantity, 0);
+    }
+    if (noticeBox) {
+      noticeBox.textContent = 'Đã thêm sản phẩm vào giỏ hàng.';
+      noticeBox.className = 'alert alert-success mt-3';
+    }
   } catch (error) {
-    noticeBox.textContent = error.message;
-    noticeBox.className = 'alert alert-danger mt-3';
+    if (noticeBox) {
+      noticeBox.textContent = error.message;
+      noticeBox.className = 'alert alert-danger mt-3';
+    }
   }
 });
 
@@ -186,8 +205,10 @@ document.querySelector('#rating-form').addEventListener('submit', async (event) 
   try {
     const result = await post(`/api/products/${product.id}/ratings`, { stars: Number(document.querySelector('#stars').value) });
     const rating = result.data;
-    document.querySelector('#rating-summary').textContent = `${Number(rating.average_rating).toFixed(1)} ★ · ${Number(rating.rating_count)} đánh giá`;
-    document.querySelector('#rating-hint').textContent = `Bạn đã đánh giá ${rating.myRating} sao.`;
+    const ratingSummary = document.querySelector('#rating-summary');
+    const ratingHint = document.querySelector('#rating-hint');
+    if (ratingSummary) ratingSummary.textContent = `${Number(rating.average_rating).toFixed(1)} ★ · ${Number(rating.rating_count)} đánh giá`;
+    if (ratingHint) ratingHint.textContent = `Bạn đã đánh giá ${rating.myRating} sao.`;
     showNotice('Đã lưu đánh giá sao.');
   } catch (error) { showNotice(`${error.message}${error.message.includes('đăng nhập') ? ' Mở trang đăng nhập.' : ''}`, true); }
 });
