@@ -139,20 +139,12 @@ async function getProduct(slug, userId) {
 async function getReviews(productId, query) {
   const page = parseInteger(query.page, 1, { max: 100000 });
   const limit = parseInteger(query.limit, 10, { min: 1, max: 30 });
-  const totalResult = await db.query(`SELECT (
-      (SELECT COUNT(*) FROM reviews WHERE product_id=$1) +
-      (SELECT COUNT(*) FROM ratings WHERE product_id=$1)
-    )::int AS total`, [productId]);
+  const totalResult = await db.query('SELECT COUNT(*)::int AS total FROM reviews WHERE product_id=$1', [productId]);
   const total = totalResult.rows[0].total;
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const currentPage = Math.min(page, totalPages);
   const { rows } = await db.query(
-    `SELECT id,'comment'::text AS type,author_name,body,NULL::int AS stars,created_at
-       FROM reviews WHERE product_id=$1
-     UNION ALL
-     SELECT r.id,'rating'::text AS type,COALESCE(NULLIF(u.full_name,''),'Khách hàng') AS author_name,
-       NULL::text AS body,r.stars::int AS stars,r.updated_at AS created_at
-       FROM ratings r JOIN users u ON u.id=r.user_id WHERE r.product_id=$1
+    `SELECT id,author_name,body,created_at FROM reviews WHERE product_id=$1
      ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3`, [productId,limit,(currentPage-1)*limit]
   );
   return { data: rows, page: currentPage, limit, total, totalPages };
