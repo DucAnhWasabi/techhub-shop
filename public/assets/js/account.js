@@ -113,9 +113,4 @@ document.querySelector('#cancel-address-edit').addEventListener('click', () => {
   document.querySelector('#cancel-address-edit').classList.add('d-none');
 });
 
-document.querySelector('#logout').addEventListener('click', async () => {
-  try { await request('/api/auth/logout', 'POST'); window.location.assign('/'); }
-  catch (error) { show(error.message, true); }
-});
-
 loadAccount().catch((error) => show(error.message, true));

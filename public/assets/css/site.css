@@ -2,6 +2,23 @@
 body { background: #0c111b; color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 .navbar { background: #0c111b; }.navbar-brand { letter-spacing: .12em; }.navbar-brand span,.hero h1 span { color: var(--accent); }
 .navbar-text,.text-secondary { color: var(--muted) !important; }
+.site-navbar { position: relative; z-index: 20; }
+.site-nav-inner { min-height: 4.25rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.site-navbar .navbar-brand { flex: 0 0 auto; margin: 0; }
+.site-nav-search { display: flex; flex: 1 1 16rem; max-width: 34rem; gap: .5rem; }
+.site-nav-search .form-control { min-width: 0; background: #0f1724; border-color: #354257; color: var(--ink); }
+.site-nav-search .form-control::placeholder { color: #8290a4; }
+.site-nav-links { display: flex; align-items: center; justify-content: flex-end; gap: .45rem; margin-left: auto; }
+.site-nav-link { color: var(--ink); text-decoration: none; white-space: nowrap; padding: .4rem .55rem; border-radius: .45rem; }
+.site-nav-link:hover,.site-nav-link:focus-visible { color: var(--accent); background: #182536; }
+.site-nav-links [hidden] { display: none !important; }
+.site-cart-link { white-space: nowrap; }
+@media (max-width: 767.98px) {
+  .site-nav-inner { padding-top: .65rem; padding-bottom: .65rem; gap: .55rem .8rem; }
+  .site-nav-search { order: 3; flex: 1 0 100%; max-width: none; }
+  .site-nav-links { flex: 1 1 auto; gap: .15rem; overflow-x: auto; margin-left: auto; }
+  .site-nav-link { padding: .35rem .4rem; font-size: .88rem; }
+}
 .hero { background: radial-gradient(ellipse at 80% 10%, #244552 0, transparent 42%), linear-gradient(125deg,#182536,#101827 66%); border: 1px solid #26394a; }
 .hero h1 { letter-spacing: -.045em; }.hero p { color: #b7c3d4; max-width: 620px; }.eyebrow { color: var(--accent); font-size: .75rem; font-weight: 800; letter-spacing: .17em; }
 .btn-info { --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent); --bs-btn-color: #06201e; --bs-btn-hover-bg: #5ee3d5; }
