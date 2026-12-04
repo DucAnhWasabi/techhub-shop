@@ -1,126 +1,113 @@
-TECHHUB SHOP — SETUP AND EVALUATION GUIDE
-Node.js Web Programming Project (502070)
-Updated: November 26, 2026
+TECHHUB SHOP — HƯỚNG DẪN CHẠY VÀ GHI CHÚ NỘP BÀI
+Đồ án Web Programming with Node.js (502070)
 ============================================================
 
-1. RUNNING THE APPLICATION
+1. CHẠY ỨNG DỤNG BẰNG DOCKER
 
-Requirements: Docker Desktop and Docker Compose v2. Open PowerShell in the
-project root. If you do not already have a local .env file, create one from the
-example:
+Yêu cầu: Docker Desktop đang chạy và Docker Compose v2. Mở PowerShell tại
+thư mục gốc repository. Tạo file cấu hình local nếu chưa có:
 
     Copy-Item .env.example .env
 
-Then build and start the application:
+Sau đó chạy đúng lệnh khởi động:
 
-    docker compose up -d --build
+    docker compose up -d
 
-Docker builds the images and installs dependencies. No host npm install is
-required. On the first startup, wait for PostgreSQL, migrations, seed data,
-Redis, Elasticsearch, the frontend, both backend replicas, and Nginx to start.
-Check their status with:
+Compose tự build các image cần thiết và cài package bên trong Dockerfile.
+Không cần chạy npm install trên máy host. Lần đầu cần Internet để tải image;
+đợi PostgreSQL, migration, seed và các service còn lại khởi động xong.
+
+Kiểm tra container:
 
     docker compose ps
 
-Local URLs:
+Địa chỉ local:
 
-    Store:       http://localhost:8080
-    Admin:       http://localhost:8080/admin
-    API health:  http://localhost:8080/api/health
+    Cửa hàng:       http://localhost:8080
+    Quản trị:       http://localhost:8080/admin
+    API health:     http://localhost:8080/api/health
 
-The project is not currently deployed to a public URL. The default local HTTP
-port is 8080. If you change the published port in docker-compose.yml, update
-BASE_URL and any OAuth or payment callback URLs to match.
+Nếu cổng 8080 đã được ứng dụng khác sử dụng, dừng ứng dụng đó rồi chạy lại.
+Có thể đổi port publish trong docker-compose.yml; khi đổi cần cập nhật BASE_URL,
+OAuth callback và VNPay return URL tương ứng.
 
-2. SAMPLE ACCOUNTS
+2. TÀI KHOẢN DEMO LOCAL
 
-Default Compose credentials (unless overridden in .env):
+Với cấu hình trong `.env.example` và không tùy chỉnh mật khẩu, seed dùng:
 
-    Admin:     admin@techhub.local / Admin123!ChangeMe
-    Customer:  minh.nguyen@example.com / Customer123!ChangeMe
-    Customer:  linh.tran@example.com / Customer123!ChangeMe
-    Customer:  khoa.le@example.com / Customer123!ChangeMe
+    Admin:       admin@techhub.local / Demo@123456789
+    Customer:    minh.nguyen@example.com / Demo123456
+    Customer:    linh.tran@example.com / Demo123456
+    Customer:    khoa.le@example.com / Demo123456
 
-SEED_CUSTOMER_EMAIL and SEED_CUSTOMER_PASSWORD in .env can set the primary
-sample customer account. SEED_CUSTOMER_EMAIL must be different from
-ADMIN_EMAIL. The seed task updates the password for existing sample customer
-accounts when it runs. ADMIN_PASSWORD must contain at least 12 characters.
-Use these sample credentials only in a local development environment.
+Nếu .env ghi đè ADMIN_EMAIL, ADMIN_PASSWORD, SEED_CUSTOMER_EMAIL hoặc
+SEED_CUSTOMER_PASSWORD thì giá trị trong .env là tài khoản thực tế. Không đưa
+.env, mật khẩu đang dùng, OAuth secret, SMTP password hoặc database URL vào Git.
+Các mật khẩu trên chỉ dành cho môi trường local/demo. Không có mật khẩu admin
+Vercel được xác nhận trong tài liệu này; production dùng dữ liệu Neon và thông
+tin seed đã cấu hình riêng.
 
-3. OPTIONAL SERVICE CONFIGURATION
+3. CẤU HÌNH TÙY CHỌN
 
-Google and Facebook sign-in require their respective client ID and secret.
-Register these OAuth callback URLs with each provider:
+- Google/Facebook OAuth: đặt client ID/secret và khai báo callback trên provider:
+  http://localhost:8080/api/auth/google/callback
+  http://localhost:8080/api/auth/facebook/callback
+- Email thật: cấu hình SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD,
+  SMTP_FROM. Dùng app password nếu nhà cung cấp yêu cầu. Không cấu hình SMTP
+  thì email không được gửi ra ngoài.
+- Elasticsearch local: Compose cung cấp service nội bộ tại
+  http://elasticsearch:9200. Không mở cổng này ra host.
+- VNPay: đặt VNPAY_TMN_CODE, VNPAY_HASH_SECRET, VNPAY_URL và
+  VNPAY_RETURN_URL bằng thông tin sandbox. Đây chỉ là tích hợp sandbox.
+- Vercel: deployment tại https://techhub-shop-three.vercel.app. Các dịch vụ
+  hosted cần thiết được cấu hình riêng trong Environment Variables; container
+  Elasticsearch/Redis nội bộ của Docker Compose không tự tồn tại trên Vercel.
 
-    http://localhost:8080/api/auth/google/callback
-    http://localhost:8080/api/auth/facebook/callback
+4. BONUS VÀ TRẠNG THÁI BẰNG CHỨNG
 
-Real email delivery requires SMTP_HOST, SMTP_PORT, SMTP_USER,
-SMTP_PASSWORD, and SMTP_FROM in .env. For Gmail, use an app password. Keep
-credentials in .env; do not commit them. Without SMTP configuration, password
-reset codes are logged in development mode and email delivery is unavailable.
+- GitHub Actions CI/CD — ĐÃ CHẠY: workflow có `checks` và `publish` thành công;
+  package GHCR có tag `sha-1eb56eb` và `latest`. Bằng chứng: [run thành công](bonus/evidence/16-github-actions.png),
+  [package GHCR](bonus/evidence/16-ghcr-package.png).
+- Elasticsearch — ĐÃ CHẠY: container khỏe mạnh, index có 40 sản phẩm và tìm kiếm
+  `ThinkCore` trả về 2 kết quả. Bằng chứng: [container](bonus/evidence/15-elasticsearch-containers.png),
+  [đồng bộ index](bonus/evidence/15-elasticsearch-sync.png), [kết quả tìm kiếm](bonus/evidence/15-elasticsearch-search.png),
+  [tên biến môi trường Vercel](bonus/evidence/15-elasticsearch-vercel-env.png).
+- Horizontal scaling — ĐÃ CHẠY: Nginx phân phối 20 request tới hai backend,
+  mỗi backend nhận 10; log ghi nhận cả hai replica đồng bộ 40 sản phẩm. Bằng chứng:
+  [container](bonus/evidence/14-scaling-containers.png), [hostname và số request](bonus/evidence/14-scaling-hostnames.png),
+  [log backend](bonus/evidence/14-scaling-logs.png).
+- Microservices/AI: không được tính là hoàn thành. Hai backend là replica của
+  cùng một ứng dụng, không phải microservices.
 
-VNPay sandbox checkout uses VNPAY_TMN_CODE, VNPAY_HASH_SECRET, VNPAY_URL, and
-VNPAY_RETURN_URL. Configure sandbox credentials in .env. The default return
-URL is http://localhost:8080/api/checkout/vnpay-return. For a remote sandbox
-IPN callback, configure a publicly reachable URL for
-/api/checkout/vnpay-ipn; localhost cannot receive callbacks from VNPay.
+5. TÀI LIỆU VÀ GIỚI HẠN ĐÃ BIẾT
 
-4. APPLICATION FEATURES
+- Bảng tự đánh giá: Bảng tự đánh giá cho Rubrik.docx. Các bonus có ảnh/log runtime
+  tương ứng được đánh dấu Đầy đủ; các tính năng khác vẫn được chấm riêng theo bằng chứng.
+- Mô tả bonus và bằng chứng: bonus/README.md; hướng dẫn kỹ thuật nằm trong
+  bonus/features/.
+- Kịch bản demo: bonus/submission/demo-script.md. Checklist: bonus/submission/checklist-nop-bai.md.
+- Ảnh sản phẩm seed là ảnh placeholder từ placehold.co.
+- Ảnh/log runtime scaling, Elasticsearch và GitHub Actions đã lưu trong
+  bonus/evidence/ và được liên kết ở trên. Ảnh `15-elasticsearch-vercel-env.png` ghi nhận tên Environment
+  Variables Elasticsearch trên Vercel; giá trị secret đã được che. Không đưa
+  token, API key hoặc thông tin đăng nhập vào tài liệu nộp.
+- Các mục OAuth Google/Facebook, email xác nhận đơn và các thao tác admin cần
+  được đánh giá riêng; việc các bonus hoạt động không xác nhận các mục đó.
 
-TechHub is a computer and components shop. It includes product catalog,
-search, filtering, sorting and pagination; product details and variants;
-customer accounts and shipping addresses; guest and signed-in shopping carts;
-discounts and loyalty points; tax and shipping calculations; COD and VNPay
-sandbox checkout; order history; product reviews and comments; and an admin
-dashboard. Feature descriptions and diagrams are in Bonus/README.md. A demo
-outline is in Bonus/demo-script.md.
+6. CẤU TRÚC CHÍNH
 
-5. SCALING AND SEARCH CONFIGURATION
+    src/                 Express API: routes, controllers, services, models/config
+    frontend/            Frontend Node.js, EJS views và browser scripts
+    db/                  PostgreSQL schema và tài liệu database
+    nginx/               Reverse proxy/load balancer
+    docker-compose.yml   Container cho frontend, 2 backend, DB, Redis, ES và Nginx
+    bonus/               Tài liệu, sơ đồ và hướng dẫn bằng chứng
+    scripts/              Seed, migration và tạo rubric DOCX
 
-- Nginx distributes API traffic between two Express backend replicas.
-- Redis stores shared sessions and supports the Socket.IO adapter.
-- Elasticsearch provides catalog full-text search. The application falls
-  back to PostgreSQL search when Elasticsearch is unavailable.
-- GitHub Actions includes source and Compose checks and a workflow for
-  publishing Docker images to GHCR.
-
-These describe the repository configuration. Provide current run logs,
-screenshots, or other evidence when claiming deployment or evaluation results.
-
-6. KNOWN LIMITATIONS AND SUBMISSION EVIDENCE
-
-- VNPay integration is for sandbox testing only; no production payment
-  credentials or live payment processing are included.
-- The admin dashboard does not provide category create, edit, or delete
-  operations.
-- Analytics does not yet include time-series counts or product-type breakdowns
-  for sold items.
-- Seed product images are placeholders. Replace them with real product images
-  before recording a demonstration.
-- A public deployment URL, demo.mp4, and screenshots documenting team
-  collaboration are not included. Add genuine evidence before submission.
-- Teamwork screenshots should show at least one month of project activity and
-  the required contribution frequency for each member.
-
-7. PROJECT FILES
-
-    src/                 Node.js API, routes, controllers, and services
-    frontend/            Frontend server, views, styles, and browser scripts
-    db/                  PostgreSQL schema and database documentation
-    docker-compose.yml   Local multi-container setup
-    Bonus/               Feature notes, diagrams, and submission checklist
-    git/                 Location for genuine collaboration screenshots
-    Readme.txt           This setup and evaluation guide
-
-Do not include .env files, secrets, tokens, sensitive logs, or database
-volumes in the submission package.
-
-To remove local database and other Compose data volumes and initialize the
-seed data from scratch, run:
+Không đưa .env, .env.local, .vercel, node_modules, secret hoặc dữ liệu volume vào
+gói nộp. Chỉ xóa database local nếu muốn khởi tạo lại dữ liệu từ đầu:
 
     docker compose down -v
-    docker compose up -d --build
+    docker compose up -d
 
-The -v option permanently removes PostgreSQL data, including accounts and
-orders. Omit it when you need to preserve existing data.
+Lệnh `down -v` xóa vĩnh viễn dữ liệu PostgreSQL/Redis/Elasticsearch local.
