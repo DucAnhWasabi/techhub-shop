@@ -10,6 +10,7 @@ Team Members:
 - Name: Phan Văn Dương , Student IDs: 523H0017.
 - Name: Nguyễn Cao Hậu, Student IDs: 523H0025.
 - Name: Nguyễn Đức Anh, Student ID: 523H0002.
+Lecturer: Dương Hữu Phước
 GitHub Repository: https://github.com/DucAnhWasabi/techhub-shop
 
 PROJECT DESCRIPTION
